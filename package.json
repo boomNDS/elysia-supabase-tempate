@@ -27,7 +27,6 @@
 		"@supabase/supabase-js": "^2.121.0",
 		"dotenv": "^17.4.2",
 		"elysia": "^1.4.34",
-		"elysia-rate-limit": "^4.6.3",
 		"hibp": "^15.2.1",
 		"pg": "^8.23.1",
 		"react": "^19.3.1",

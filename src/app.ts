@@ -2,8 +2,6 @@ import { cors } from "@elysiajs/cors";
 import { cron } from "@elysiajs/cron";
 import { openapi } from "@elysiajs/openapi";
 import { Elysia } from "elysia";
-
-import { rateLimit } from "elysia-rate-limit";
 import { appConfig } from "./config";
 import { appLogger } from "./lib/logger";
 import { adminRouter } from "./routes/admin.routes";
@@ -12,8 +10,9 @@ import { emailRouter } from "./routes/email.routes";
 import { systemRouter } from "./routes/system.routes";
 import { runCleanup } from "./services/cleanup";
 import { pingSupabase } from "./services/keepalive";
+import { claimWindow } from "./services/limits";
 import { docsGuard } from "./utils/docs-guard";
-import { responseTransformer, withStatus } from "./utils/response";
+import { jsonError, responseTransformer, withStatus } from "./utils/response";
 import { securityHeaders } from "./utils/security";
 
 const { corsOrigins, rateLimitMax, rateLimitWindowMs } = appConfig;
@@ -51,6 +50,34 @@ export const createApp = () => {
 			if (code === "NOT_FOUND") return withStatus(set, 404, "not found");
 			return withStatus(set, 500, "internal server error");
 		})
+		.onRequest(async ({ request, server }) => {
+			const path = new URL(request.url).pathname;
+			if (
+				path === "/health" ||
+				path === "/ready" ||
+				request.method === "OPTIONS"
+			)
+				return;
+			// In-process app.handle tests have no network peer.
+			if (!server) return;
+			const ip = server.requestIP(request)?.address;
+			if (!ip) return jsonError(503, "client address unavailable");
+			try {
+				if (!(await claimWindow("api:" + ip, rateLimitWindowMs, rateLimitMax)))
+					return jsonError(429, "too many requests");
+				if (
+					(path === "/auth/signup" || path === "/auth/signup/") &&
+					!(await claimWindow(
+						"signup:" + ip,
+						appConfig.signupRateLimitWindowMs,
+						appConfig.signupRateLimitMax,
+					))
+				)
+					return jsonError(429, "too many requests");
+			} catch {
+				return jsonError(503, "rate limiter unavailable");
+			}
+		})
 		.use(docsGuard())
 		.use(
 			openapi({
@@ -74,23 +101,17 @@ export const createApp = () => {
 				exposeHeaders: ["x-request-id"],
 			}),
 		)
-		.use(
-			rateLimit({
-				duration: rateLimitWindowMs,
-				max: rateLimitMax,
-				errorResponse: "Too many requests, slow down.",
-				countFailedRequest: false,
-			}),
-		)
 		.use(securityHeaders())
 		.use(responseTransformer())
 		.use(
 			cron({
 				name: "cleanup",
+				timezone: "UTC",
 				// Daily at midnight
 				pattern: "0 0 0 * * *",
 				run: async () => {
 					try {
+						if (!(await claimWindow("cron:cleanup", 86400000, 1))) return;
 						const result = await runCleanup();
 						appLogger.log(
 							`cleanup done: rateLimits=${result.rateLimitsDeleted}`,
@@ -105,10 +126,12 @@ export const createApp = () => {
 		.use(
 			cron({
 				name: "supabase-keepalive",
+				timezone: "UTC",
 				// Every 10 minutes.
 				pattern: "0 */10 * * * *",
 				run: async () => {
 					try {
+						if (!(await claimWindow("cron:keepalive", 600000, 1))) return;
 						await pingSupabase();
 						appLogger.log("supabase keepalive ping ok", "Keepalive");
 					} catch {
