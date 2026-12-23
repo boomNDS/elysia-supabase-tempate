@@ -1,99 +1,39 @@
-import "dotenv/config";
-import { PrismaClient } from "@prisma/client";
-import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { appConfig } from "../src/config";
+import { supabaseAdmin } from "../src/lib/supabase";
 
-const prisma = new PrismaClient();
+// Use the same Supabase project and profile store as the authorization guard.
+async function seed() {
+	const id = z.uuid().safeParse(process.env.SEED_ADMIN_USER_ID);
+	if (!id.success)
+		throw new Error(
+			"Set SEED_ADMIN_USER_ID to the UUID of a verified account.",
+		);
+	const { data, error } = await supabaseAdmin.auth.admin.getUserById(id.data);
+	if (error || !data.user?.email_confirmed_at || data.user.is_anonymous)
+		throw new Error("A verified Supabase email account is required.");
+	const result = await supabaseAdmin
+		.from("profiles")
+		.update({
+			role: appConfig.adminRole,
+			updated_at: new Date().toISOString(),
+		})
+		.eq("id", id.data)
+		.eq("banned", false)
+		.select("id")
+		.single();
+	if (result.error || !result.data)
+		throw new Error(
+			"Cannot promote this profile. Verify the project, sign in once and check ban status.",
+		);
+	console.log("Admin role assigned to verified profile", result.data.id);
+}
 
-const DEFAULT_USER = {
-	email: "admin@example.com",
-	password: "changeme123",
-	name: "Admin User",
-	role: process.env.SEED_ADMIN_ROLE ?? "admin",
-};
-
-const seed = async () => {
-	const supabaseUrl = process.env.SUPABASE_URL;
-	const serviceRoleKey = process.env.SUPABASE_SECRET_KEY;
-
-	if (!supabaseUrl || !serviceRoleKey) {
-		console.warn("Skipping seed: SUPABASE_URL or SUPABASE_SECRET_KEY missing.");
-		return;
+if (import.meta.main) {
+	try {
+		await seed();
+	} catch (error) {
+		console.error(error instanceof Error ? error.message : "Admin seed failed");
+		process.exitCode = 1;
 	}
-
-	const supabase = createClient(supabaseUrl, serviceRoleKey, {
-		auth: { persistSession: false, autoRefreshToken: false },
-	});
-
-	const findUserByEmail = async (email: string) => {
-		const normalizedEmail = email.toLowerCase();
-		let page = 1;
-
-		while (true) {
-			const result = await supabase.auth.admin.listUsers({
-				page,
-				perPage: 100,
-			});
-
-			if (result.error) {
-				throw new Error(result.error.message);
-			}
-
-			const match = result.data.users.find(
-				(user) => user.email?.toLowerCase() === normalizedEmail,
-			);
-
-			if (match) {
-				return match;
-			}
-
-			if (result.data.nextPage == null) {
-				break;
-			}
-
-			page = result.data.nextPage;
-		}
-
-		return null;
-	};
-
-	const existingUser = await findUserByEmail(DEFAULT_USER.email);
-	const userId =
-		existingUser?.id ??
-		(
-			await supabase.auth.admin.createUser({
-				email: DEFAULT_USER.email,
-				password: DEFAULT_USER.password,
-				email_confirm: true,
-				user_metadata: { name: DEFAULT_USER.name },
-				app_metadata: { role: DEFAULT_USER.role },
-			})
-		).data.user?.id;
-
-	if (!userId) {
-		throw new Error("Unable to seed Supabase auth user.");
-	}
-
-	const profile = await prisma.profile.upsert({
-		where: { id: userId },
-		update: {
-			name: DEFAULT_USER.name,
-			role: DEFAULT_USER.role,
-		},
-		create: {
-			id: userId,
-			name: DEFAULT_USER.name,
-			role: DEFAULT_USER.role,
-		},
-	});
-
-	console.log(`Seeded profile ${profile.id} (${DEFAULT_USER.email})`);
-};
-
-seed()
-	.catch((err) => {
-		console.error(err);
-		process.exit(1);
-	})
-	.finally(async () => {
-		await prisma.$disconnect();
-	});
+}

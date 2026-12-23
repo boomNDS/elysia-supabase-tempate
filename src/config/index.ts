@@ -21,7 +21,6 @@ export const appConfig = {
 	emailFrom: env.EMAIL_FROM ?? "Buddy <no-reply@example.com>",
 	nodeEnv: env.NODE_ENV,
 	databaseUrl: env.DATABASE_URL,
-	adminEmails: list(env.ADMIN_EMAILS, []),
 	adminRole: env.ADMIN_ROLE ?? "admin",
 	signupMinPasswordLength: num(env.SIGNUP_MIN_PASSWORD_LENGTH, 8),
 	signupPwnedChecks: env.SIGNUP_PWNED_CHECKS ?? false,

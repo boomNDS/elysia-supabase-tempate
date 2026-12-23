@@ -19,7 +19,7 @@ Starter Elysia/Bun backend with Supabase Auth, Prisma (Postgres), React Email/Re
 
 - **Framework/runtime**: Elysia on Bun with clustering (`cluster`), rate limiting, CORS, security headers, and OpenAPI docs at `/docs`.
 - **Auth**: Supabase Auth (email/password + magic link) with access/refresh tokens and admin guard via profiles.
-- **Data**: Prisma/Postgres `profiles` table aligned to Supabase `auth.users`. Seed creates an admin profile.
+- **Data**: Prisma/Postgres `profiles` table aligned to Supabase `auth.users`. The optional seed promotes a verified profile.
 - **Email**: React Email templates with Resend sender.
 - **Logging**: JSON request logs with generated request IDs and environment-driven levels.
 - **Routing**: API served under `/`; routes split by domain in `src/routes`.
@@ -40,7 +40,7 @@ flowchart LR
 ## Features
 
 - Supabase Auth (email/password + magic link) with access/refresh tokens and profile sync.
-- Prisma/Postgres schema (profiles + rate limits) with seed admin profile.
+- Prisma/Postgres schema (profiles + rate limits) with optional admin provisioning.
 - React Email + Resend send endpoint.
 - Docker Compose for Postgres; clustering via Node `cluster`; structured JSON logging.
 - OpenAPI docs at `/docs`.
@@ -50,10 +50,10 @@ flowchart LR
 1. Install Bun 1.4.2+ (recommended via `asdf` with `.tool-versions`), then dependencies: `bun install`
 2. Copy `.env.example` to `.env` and set:
    - Required: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `CORS_ORIGINS` (explicit origins in prod, not `*`).
-   - Auth/Admin: `ADMIN_ROLE`, `ADMIN_EMAILS`, `FRONTEND_URL`, `SUPABASE_MAGIC_LINK_REDIRECT_URL`, `SUPABASE_PASSWORD_RESET_REDIRECT_URL`, `SIGNUP_MIN_PASSWORD_LENGTH`, `SIGNUP_PWNED_CHECKS`, `SIGNUP_RATE_LIMIT_WINDOW_MS`, `SIGNUP_RATE_LIMIT_MAX`.
+   - Auth/Admin: `ADMIN_ROLE`, `FRONTEND_URL`, `SUPABASE_MAGIC_LINK_REDIRECT_URL`, `SUPABASE_PASSWORD_RESET_REDIRECT_URL`, `SIGNUP_MIN_PASSWORD_LENGTH`, `SIGNUP_PWNED_CHECKS`, `SIGNUP_RATE_LIMIT_WINDOW_MS`, `SIGNUP_RATE_LIMIT_MAX`.
    - Email: `RESEND_API_KEY`, `EMAIL_FROM` if using emails.
 3. Start Postgres: `docker compose up -d db`
-4. Migrate & seed: `DATABASE_URL=... bunx prisma migrate deploy && bunx prisma db seed` (Prisma 7 reads the URL from `prisma.config.ts` or env; `schema.prisma` no longer contains `url`).
+4. Migrate manually with `bunx prisma migrate deploy` (Prisma 7 reads the URL from `prisma.config.ts` or env; `schema.prisma` no longer contains `url`).
 5. Generate Prisma client: `DATABASE_URL=... bun run prisma:generate`
 6. Run: `bun --watch src/index.ts` (or `docker compose up --build`)
 7. Commits: follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0-beta.4/) for commit messages.
@@ -215,8 +215,8 @@ For auth tests, start a disposable local Supabase project with email confirmatio
 ## Notes
 
 - Profiles live in `public.profiles`, aligned to Supabase `auth.users`. Auth is managed by Supabase; Prisma does not create auth users.
-- Roles: Prisma `Profile.role` (default `user`); seed creates admin profile. Admin checks use `ADMIN_ROLE` and optional allowlist (`ADMIN_EMAILS`).
-- Seed uses Supabase Admin API, so `SUPABASE_SECRET_KEY` must be set.
+- Roles: Prisma `Profile.role` (default `user`); only an unbanned profile with the configured `ADMIN_ROLE` has admin access. Email allowlists are ignored.
+- After verifying an account and signing in once, confirm its UUID in the intended Supabase project and run `SEED_ADMIN_USER_ID=<uuid> bunx prisma db seed` with the placeholder replaced. The seed updates the existing Supabase profile only. It never creates credentials or promotes a user by email. Review previously seeded accounts and rotate any legacy default passwords.
 
 ## Contributing
 

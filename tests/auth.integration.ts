@@ -13,7 +13,6 @@ Object.assign(process.env, {
 	SUPABASE_PUBLISHABLE_KEY: anon,
 	SUPABASE_SECRET_KEY: secret,
 	DATABASE_URL: "postgresql://localhost/unused",
-	ADMIN_EMAILS: "",
 	ADMIN_ROLE: "admin",
 	SIGNUP_PWNED_CHECKS: "false",
 	RESEND_API_KEY: "",

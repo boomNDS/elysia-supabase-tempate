@@ -22,12 +22,7 @@ export async function authenticate(request: Request, adminOnly = false) {
 			user.id,
 			user.user_metadata?.name ?? user.email ?? "User",
 		));
-	if (
-		profile.banned ||
-		(adminOnly &&
-			profile.role !== appConfig.adminRole &&
-			!appConfig.adminEmails.includes(user.email ?? ""))
-	)
+	if (profile.banned || (adminOnly && profile.role !== appConfig.adminRole))
 		throw new ApiError(403, "forbidden");
 	return { user, profile, accessToken };
 }

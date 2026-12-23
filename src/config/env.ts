@@ -13,7 +13,6 @@ const envSchema = z.object({
 	LOG_LEVEL: z.string().optional(),
 	RESEND_API_KEY: z.string().optional(),
 	EMAIL_FROM: z.string().optional(),
-	ADMIN_EMAILS: z.string().optional(),
 	ADMIN_ROLE: z.string().optional(),
 	SIGNUP_MIN_PASSWORD_LENGTH: z.string().optional(),
 	SIGNUP_PWNED_CHECKS: z
