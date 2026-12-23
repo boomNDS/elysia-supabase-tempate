@@ -17,12 +17,15 @@ export const sendWelcomeEmail = async (to: string, name?: string) => {
 
 	const html = await render(<WelcomeEmail name={name} />);
 
-	const { error } = await resend.emails.send({
-		from: emailFrom,
-		to,
-		subject: `Welcome${name ? `, ${name}` : ""}!`,
-		html,
-	});
+	const { error } = await resend.emails.send(
+		{
+			from: emailFrom,
+			to,
+			subject: `Welcome${name ? `, ${name}` : ""}!`,
+			html,
+		},
+		{ signal: AbortSignal.timeout(appConfig.externalTimeoutMs) },
+	);
 
 	if (error) {
 		appLogger.error(`Failed to send email`, "Email");

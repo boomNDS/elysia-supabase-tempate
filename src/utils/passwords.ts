@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-
 import { pwnedPasswordRange } from "hibp";
+import { appConfig } from "../config";
 
 const MIN_LENGTH = 12;
 const UPPER_REGEX = /[A-Z]/;
@@ -26,7 +26,10 @@ export const checkPwnedPassword = async (password: string) => {
 	const prefix = sha1.slice(0, 5);
 	const suffix = sha1.slice(5);
 
-	const results = await pwnedPasswordRange(prefix);
+	const results = await pwnedPasswordRange(prefix, {
+		timeoutMs: appConfig.externalTimeoutMs,
+		addPadding: true,
+	});
 	const count = results[suffix] ?? 0;
 
 	return {
