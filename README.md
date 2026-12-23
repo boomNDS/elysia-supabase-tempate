@@ -197,6 +197,11 @@ await fetch(`${API_URL}/auth/logout`, {
 
 ## Operating the API
 
+- Docker checks `/health` on the configured port. Compose does not run migrations or wait for database readiness. During shutdown the primary stops replacing workers, allows up to eight seconds to drain requests and then terminates remaining workers.
+- Configuration is validated at startup. Use ports 1–65535 and worker counts 0–256 (0 selects available parallelism). Production requires explicit HTTP(S) origins. Set `EMAIL_FROM` to a sender verified by your email provider.
+- Default per-IP limits are 100 requests per minute globally, 10 logins and 5 each for signup, magic links, recovery email requests and password resets. Each endpoint has a separate counter. See `.env.example` for overrides. A 429 response includes `Retry-After` in seconds.
+- Sensitive account operations, admin actions and seeding produce JSON audit events on stdout independently of `LOG_LEVEL`. Events include outcome, status and available request, actor and target IDs. Configure retention and restricted access in your log collector. Roles use 1–64 letters, digits, underscores or hyphens.
+
 - Send `POST /auth/refresh` with `{"refreshToken":"..."}` and replace both tokens with the values in `data`. Logout revokes refresh for that session. Existing access tokens can remain valid until expiry.
 - Use `/health` to check the process and `/ready` to probe PostgreSQL. A failed database probe returns 503. The probe does not check Supabase Auth or email delivery.
 - Responses carry a server-generated `x-request-id`. JSON request logs use route templates and omit bodies, authorization headers and query strings.
