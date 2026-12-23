@@ -64,9 +64,9 @@ test("production docs require authorization", async () => {
 	}
 });
 
-test("invalid email payload returns a validation error", async () => {
+test("invalid login payload returns a validation error", async () => {
 	const res = await app.handle(
-		new Request("http://localhost/email/send", {
+		new Request("http://localhost/auth/login", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ to: "invalid" }),
@@ -78,3 +78,19 @@ test("invalid email payload returns a validation error", async () => {
 		message: "validation failed",
 	});
 });
+
+for (const [path, method, body] of [
+	["/email/send", "POST", { to: "recipient@example.com" }],
+	["/auth/profile", "PATCH", { name: "Example" }],
+] as const) {
+	test(`${path} requires authentication`, async () => {
+		const res = await app.handle(
+			new Request("http://localhost" + path, {
+				method,
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(body),
+			}),
+		);
+		expect(res.status).toBe(401);
+	});
+}

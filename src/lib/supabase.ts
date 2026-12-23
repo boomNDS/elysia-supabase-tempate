@@ -9,21 +9,7 @@ const createSupabaseClient = (key: string) =>
 		},
 	});
 
-export const supabasePublic = createSupabaseClient(
-	appConfig.supabasePublishableKey,
-);
+export const createPublicClient = () =>
+	createSupabaseClient(appConfig.supabasePublishableKey);
 
 export const supabaseAdmin = createSupabaseClient(appConfig.supabaseSecretKey);
-
-export const createSupabaseUserClient = (accessToken: string) =>
-	createClient(appConfig.supabaseUrl, appConfig.supabasePublishableKey, {
-		auth: {
-			persistSession: false,
-			autoRefreshToken: false,
-		},
-		global: {
-			headers: {
-				Authorization: `Bearer ${accessToken}`,
-			},
-		},
-	});

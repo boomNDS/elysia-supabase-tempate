@@ -35,9 +35,7 @@ export const logSupabaseAuthResult = (
 	},
 ) => {
 	if (appConfig.nodeEnv === "production") return;
-	const errorLabel = result.error
-		? `${result.error.name ?? "Error"}: ${result.error.message}`
-		: "none";
+	const errorLabel = result.error ? `${result.error.name ?? "Error"}` : "none";
 	appLogger.log(
 		`supabase ${action} result userId=${result.userId ?? "none"} error=${errorLabel}`,
 		"Auth",

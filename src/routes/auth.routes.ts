@@ -1,11 +1,7 @@
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 import { appConfig } from "../config";
 import { appLogger } from "../lib/logger";
-import {
-	createSupabaseUserClient,
-	supabaseAdmin,
-	supabasePublic,
-} from "../lib/supabase";
+import { createPublicClient, supabaseAdmin } from "../lib/supabase";
 import {
 	forgotPasswordSchema,
 	loginSchema,
@@ -15,7 +11,7 @@ import {
 	updateProfileSchema,
 } from "../schemas/auth";
 import { ensureProfile, logSupabaseAuthResult } from "../services/auth-service";
-import { updateProfile } from "../services/profiles";
+import { getProfileById, updateProfile } from "../services/profiles";
 import { AuthSession, requireSession } from "../utils/auth";
 import {
 	checkPasswordComplexity,
@@ -23,54 +19,11 @@ import {
 } from "../utils/passwords";
 import { withStatus } from "../utils/response";
 
-const findExistingUserByEmail = async (email: string) => {
-	const admin = supabaseAdmin.auth.admin as {
-		getUserByEmail?: (value: string) => Promise<{
-			data: { user: { id: string } | null };
-			error: { message: string } | null;
-		}>;
-		listUsers?: (params?: { page?: number; perPage?: number }) => Promise<{
-			data: { users: Array<{ id: string; email?: string | null }> };
-			error: { message: string } | null;
-		}>;
-	};
-
-	if (typeof admin.getUserByEmail === "function") {
-		const result = await admin.getUserByEmail(email);
-		if (result.error) {
-			appLogger.warn(`supabase lookup failed: ${result.error.message}`, "Auth");
-		}
-		return result.data.user;
-	}
-
-	if (typeof admin.listUsers === "function") {
-		const result = await admin.listUsers({ page: 1, perPage: 200 });
-		if (result.error) {
-			appLogger.warn(
-				`supabase listUsers failed: ${result.error.message}`,
-				"Auth",
-			);
-			return null;
-		}
-		return (
-			result.data.users.find(
-				(user) => user.email?.toLowerCase() === email.toLowerCase(),
-			) ?? null
-		);
-	}
-
-	appLogger.warn(
-		"supabase admin user lookup unavailable; skipping precheck",
-		"Auth",
-	);
-	return null;
-};
-
 export const authRouter = new Elysia({ name: "authRoutes" })
 	.post(
 		"/auth/forgot-password",
 		async ({ body, set }) => {
-			const { error } = await supabasePublic.auth.resetPasswordForEmail(
+			const { error } = await createPublicClient().auth.resetPasswordForEmail(
 				body.email,
 				appConfig.passwordResetRedirectUrl
 					? { redirectTo: appConfig.passwordResetRedirectUrl }
@@ -78,12 +31,7 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 			);
 
 			if (error) {
-				return withStatus(
-					set,
-					400,
-					"failed to send reset email",
-					error.message,
-				);
+				return withStatus(set, 400, "failed to send reset email");
 			}
 
 			return { sent: true };
@@ -135,12 +83,7 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 				});
 
 			if (updateError) {
-				return withStatus(
-					set,
-					400,
-					"failed to reset password",
-					updateError.message,
-				);
+				return withStatus(set, 400, "failed to reset password");
 			}
 
 			return { passwordRecommendations };
@@ -156,10 +99,11 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 	.post(
 		"/auth/login",
 		async ({ body, set }) => {
-			const { data, error } = await supabasePublic.auth.signInWithPassword({
-				email: body.email,
-				password: body.password,
-			});
+			const { data, error } =
+				await createPublicClient().auth.signInWithPassword({
+					email: body.email,
+					password: body.password,
+				});
 
 			logSupabaseAuthResult("login", {
 				error: error ?? null,
@@ -167,7 +111,7 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 			});
 
 			if (error || !data.user) {
-				return withStatus(set, 401, "invalid credentials", error?.message);
+				return withStatus(set, 401, "invalid credentials");
 			}
 
 			let profile;
@@ -177,10 +121,7 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 					data.user.user_metadata?.name ?? data.user.email ?? "User",
 				);
 			} catch (err) {
-				appLogger.error(
-					`profile upsert failed: ${err instanceof Error ? err.message : err}`,
-					"Auth",
-				);
+				appLogger.error(`profile upsert failed`, "Auth");
 				return withStatus(set, 500, "failed to sync profile");
 			}
 
@@ -224,12 +165,7 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 				}
 			}
 
-			const existing = await findExistingUserByEmail(body.email);
-			if (existing) {
-				return withStatus(set, 409, "user already exists");
-			}
-
-			const { data, error } = await supabasePublic.auth.signUp({
+			const { data, error } = await createPublicClient().auth.signUp({
 				email: body.email,
 				password: body.password,
 				options: {
@@ -243,18 +179,15 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 				userId: data.user?.id,
 			});
 
-			if (error || !data.user) {
-				return withStatus(set, 400, "unable to sign up", error?.message);
+			if (error || !data.user || data.user.identities?.length === 0) {
+				return withStatus(set, 400, "unable to sign up");
 			}
 
 			let profile;
 			try {
 				profile = await ensureProfile(data.user.id, body.name);
 			} catch (err) {
-				appLogger.error(
-					`profile upsert failed: ${err instanceof Error ? err.message : err}`,
-					"Auth",
-				);
+				appLogger.error(`profile upsert failed`, "Auth");
 				return withStatus(set, 500, "failed to sync profile");
 			}
 
@@ -278,7 +211,7 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 	.post(
 		"/auth/magic-link",
 		async ({ body, set }) => {
-			const { error } = await supabasePublic.auth.signInWithOtp({
+			const { error } = await createPublicClient().auth.signInWithOtp({
 				email: body.email,
 				options: appConfig.magicLinkRedirectUrl
 					? { emailRedirectTo: appConfig.magicLinkRedirectUrl }
@@ -286,7 +219,7 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 			});
 
 			if (error) {
-				return withStatus(set, 400, "failed to send magic link", error.message);
+				return withStatus(set, 400, "failed to send magic link");
 			}
 
 			return { sent: true };
@@ -299,6 +232,24 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 			},
 		},
 	)
+	.post(
+		"/auth/refresh",
+		async ({ body, set }) => {
+			const { data, error } = await createPublicClient().auth.refreshSession({
+				refresh_token: body.refreshToken,
+			});
+			if (error || !data.session)
+				return withStatus(set, 401, "invalid refresh token");
+			const profile = await getProfileById(data.session.user.id);
+			if (profile?.banned) return withStatus(set, 403, "user is banned");
+			return {
+				accessToken: data.session.access_token,
+				refreshToken: data.session.refresh_token,
+			};
+		},
+		{ body: t.Object({ refreshToken: t.String({ minLength: 1 }) }) },
+	)
+	.use(requireSession())
 	.patch(
 		"/auth/profile",
 		async (ctx) => {
@@ -319,12 +270,7 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 					},
 				);
 				if (error) {
-					return withStatus(
-						ctx.set,
-						400,
-						"failed to update auth metadata",
-						error.message,
-					);
+					return withStatus(ctx.set, 400, "failed to update auth metadata");
 				}
 			}
 
@@ -343,7 +289,7 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 			},
 		},
 	)
-	.use(requireSession())
+
 	.get(
 		"/auth/me",
 		(ctx) => {
@@ -362,10 +308,12 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 		async (ctx) => {
 			const { session } = ctx as typeof ctx & { session: AuthSession };
 
-			const supabaseUser = createSupabaseUserClient(session.accessToken);
-			const { error } = await supabaseUser.auth.signOut();
+			const { error } = await supabaseAdmin.auth.admin.signOut(
+				session.accessToken,
+				"local",
+			);
 			if (error) {
-				return withStatus(ctx.set, 400, "failed to sign out", error.message);
+				return withStatus(ctx.set, 400, "failed to sign out");
 			}
 
 			return { success: true };
@@ -376,10 +324,4 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 				tags: ["auth"],
 			},
 		},
-	)
-	.onError(({ error }) => {
-		// Errors are normalized by the global error handler.
-		if (error instanceof Error) {
-			console.error(error.message);
-		}
-	});
+	);

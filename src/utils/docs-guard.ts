@@ -33,14 +33,11 @@ export const docsGuard = () => {
 					data.user.user_metadata?.name ?? data.user.email ?? "User",
 				);
 			}
-		} catch (err) {
-			return jsonError(
-				500,
-				"failed to load profile",
-				err instanceof Error ? err.message : String(err),
-			);
+		} catch {
+			return jsonError(500, "failed to load profile");
 		}
 
+		if (profile?.banned) return jsonError(403, "forbidden");
 		const hasRole = profile?.role === adminRole;
 		const isAllowlisted =
 			allowlist.length === 0
@@ -48,10 +45,7 @@ export const docsGuard = () => {
 				: allowlist.includes(data.user.email ?? "");
 
 		if (!hasRole && !isAllowlisted) {
-			appLogger.warn(
-				`Docs access denied for ${data.user.email ?? "unknown"}`,
-				"DocsGuard",
-			);
+			appLogger.warn(`Docs access denied`, "DocsGuard");
 			return jsonError(403, "forbidden");
 		}
 	});

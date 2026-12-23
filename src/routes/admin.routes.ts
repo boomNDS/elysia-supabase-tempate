@@ -20,13 +20,8 @@ export const adminRouter = new Elysia({ name: "adminRoutes" })
 						try {
 							const profiles = await listProfiles();
 							return { profiles, viewer: session.user };
-						} catch (err) {
-							return withStatus(
-								ctx.set,
-								500,
-								"failed to list profiles",
-								err instanceof Error ? err.message : String(err),
-							);
+						} catch {
+							return withStatus(ctx.set, 500, "failed to list profiles");
 						}
 					},
 					{
@@ -45,13 +40,8 @@ export const adminRouter = new Elysia({ name: "adminRoutes" })
 						try {
 							const profile = await updateProfileRole(params.id, body.role);
 							return { profile };
-						} catch (err) {
-							return withStatus(
-								ctx.set,
-								500,
-								"failed to update role",
-								err instanceof Error ? err.message : String(err),
-							);
+						} catch {
+							return withStatus(ctx.set, 500, "failed to update role");
 						}
 					},
 					{

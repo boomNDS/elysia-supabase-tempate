@@ -41,14 +41,11 @@ export const requireSession = () =>
 						data.user.user_metadata?.name ?? data.user.email ?? "User",
 					);
 				}
-			} catch (err) {
-				throw jsonError(
-					500,
-					"failed to load profile",
-					err instanceof Error ? err.message : String(err),
-				);
+			} catch {
+				throw jsonError(500, "failed to load profile");
 			}
 
+			if (profile?.banned) throw jsonError(403, "forbidden");
 			return { session: { user: data.user, profile, accessToken } };
 		},
 	);
@@ -65,9 +62,7 @@ export const requireAdmin = () =>
 					? false
 					: allowlist.includes(session.user.email ?? "");
 
-			if (!hasRole && allowlist.length > 0 && !isAllowlisted) {
-				throw jsonError(403, "forbidden");
-			} else if (!hasRole && allowlist.length === 0) {
+			if (!hasRole && !isAllowlisted) {
 				throw jsonError(403, "forbidden");
 			}
 

@@ -26,9 +26,9 @@ export const sendWelcomeEmail = async (to: string, name?: string) => {
 	});
 
 	if (error) {
-		appLogger.error(`Failed to send email: ${error.message}`, "Email");
+		appLogger.error(`Failed to send email`, "Email");
 		throw new Error(error.message);
 	}
 
-	appLogger.log(`Sent welcome email to ${to}`, "Email");
+	appLogger.log(`Sent welcome email`, "Email");
 };
