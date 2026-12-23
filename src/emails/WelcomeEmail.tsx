@@ -39,7 +39,7 @@ export const WelcomeEmail = ({ name }: WelcomeEmailProps) => {
 	return (
 		<Html>
 			<Head />
-			<Preview>Welcome to Buddy</Preview>
+			<Preview>Welcome!</Preview>
 			<Body
 				style={{
 					backgroundColor: "#f9fafb",
@@ -52,14 +52,13 @@ export const WelcomeEmail = ({ name }: WelcomeEmailProps) => {
 					</Heading>
 					<Section>
 						<Text style={textStyle}>
-							We&apos;re excited to have you trying the Buddy backend starter.
-							This email was sent through Resend with React Email.
+							Thanks for signing up. Your account is ready.
 						</Text>
 						<Text style={textStyle}>
 							If you have questions, just reply to this message and we&apos;ll
 							help you out.
 						</Text>
-						<Text style={textStyle}>– The Buddy Team</Text>
+						<Text style={textStyle}>– The team</Text>
 					</Section>
 				</Container>
 			</Body>

@@ -46,7 +46,7 @@ export const ResetPasswordEmail = ({
 	return (
 		<Html>
 			<Head />
-			<Preview>Reset your Buddy password</Preview>
+			<Preview>Reset your password</Preview>
 			<Body
 				style={{
 					backgroundColor: "#f9fafb",
@@ -88,7 +88,7 @@ export const ResetPasswordEmail = ({
 								<a href={url}>{url}</a>
 							</Text>
 						) : null}
-						<Text style={textStyle}>– The Buddy Team</Text>
+						<Text style={textStyle}>– The team</Text>
 					</Section>
 				</Container>
 			</Body>

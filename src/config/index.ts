@@ -7,7 +7,7 @@ export const appConfig = {
 	rateLimitWindowMs: env.RATE_LIMIT_WINDOW_MS,
 	rateLimitMax: env.RATE_LIMIT_MAX,
 	resendApiKey: env.RESEND_API_KEY,
-	emailFrom: env.EMAIL_FROM ?? "Buddy <no-reply@example.com>",
+	emailFrom: env.EMAIL_FROM ?? "no-reply@example.com",
 	nodeEnv: env.NODE_ENV,
 	databaseUrl: env.DATABASE_URL,
 	adminRole: env.ADMIN_ROLE,

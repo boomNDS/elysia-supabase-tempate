@@ -41,7 +41,7 @@ export const VerifyEmail = ({ name, url }: VerifyEmailProps) => {
 	return (
 		<Html>
 			<Head />
-			<Preview>Verify your email for Buddy</Preview>
+			<Preview>Verify your email address</Preview>
 			<Body
 				style={{
 					backgroundColor: "#f9fafb",
@@ -78,7 +78,7 @@ export const VerifyEmail = ({ name, url }: VerifyEmailProps) => {
 						<Text style={textStyle}>
 							If you didn&apos;t request this, you can safely ignore it.
 						</Text>
-						<Text style={textStyle}>– The Buddy Team</Text>
+						<Text style={textStyle}>– The team</Text>
 					</Section>
 				</Container>
 			</Body>
