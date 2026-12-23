@@ -43,6 +43,8 @@ async function call(path: string, body?: object, token?: string, status = 200) {
 			accessToken: string;
 			refreshToken: string;
 			profile: { id: string; role: string };
+			profiles: { id: string }[];
+			pagination: { page: number; limit: number; hasNext: boolean };
 		};
 	};
 	assert.equal(result.status, status);
@@ -79,7 +81,29 @@ try {
 		assert.equal(error, null);
 	};
 	await update({ role: "admin" });
-	await call("/admin/users", undefined, token);
+	const first = await call("/admin/users", undefined, token);
+	assert.equal(first.pagination.page, 1);
+	assert.equal(first.pagination.limit, 25);
+	for (const query of ["limit=101", "page=0", "page=1.2", "limit=-1"])
+		await call(`/admin/users?${query}`, undefined, token, 400);
+	const other = crypto.randomUUID();
+	try {
+		const { error } = await admin.from("profiles").insert({
+			id: other,
+			name: "Second",
+			updated_at: new Date().toISOString(),
+		});
+		assert.equal(error, null);
+		const page1 = await call("/admin/users?limit=1", undefined, token);
+		const page2 = await call("/admin/users?limit=1&page=2", undefined, token);
+		assert.deepEqual(page1.pagination, { page: 1, limit: 1, hasNext: true });
+		assert.equal(page1.profiles.length, 1);
+		assert.notEqual(page1.profiles[0].id, page2.profiles[0].id);
+	} finally {
+		const { error } = await admin.from("profiles").delete().eq("id", other);
+		assert.equal(error, null);
+	}
+
 	await update({ banned: true });
 	await call("/auth/me", undefined, token, 403);
 	await update({ banned: false, role: "user" });

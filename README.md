@@ -192,7 +192,7 @@ await fetch(`${API_URL}/auth/logout`, {
 ## Key Endpoints (prefix `/`)
 
 - Auth: `/auth/signup`, `/auth/refresh`, `/auth/login`, `/auth/magic-link`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/logout`, `/auth/me`, `/auth/profile`
-- Admin: `/admin/users`, `/admin/users/:id/role` (admin-only)
+- Admin: `GET /admin/users?page=1&limit=25` returns `data.profiles`, `data.viewer` and `data.pagination` with `page`, `limit` and `hasNext`. Pages start at 1 and the maximum limit is 100. Results sort by creation time descending, then ID ascending. Use `PATCH /admin/users/:id/role` with a UUID to change a role.
 - Email: `/email/send` (admin only)
 - System: `/health` (liveness), `/ready` (database readiness)
 - Docs: `/docs`

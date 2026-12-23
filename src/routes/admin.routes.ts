@@ -15,17 +15,28 @@ export const adminRouter = new Elysia({ name: "adminRoutes" })
 			app
 				.get(
 					"/admin/users",
-					async ({ session }) => {
+					async ({ session, query }) => {
 						try {
-							const profiles = await listProfiles();
-							return { profiles, viewer: session.user };
+							const result = await listProfiles(
+								query.page ?? 1,
+								query.limit ?? 25,
+							);
+							return { ...result, viewer: session.user };
 						} catch {
 							throw new ApiError(500, "failed to list profiles");
 						}
 					},
 					{
+						query: t.Object({
+							page: t.Optional(
+								t.Integer({ minimum: 1, maximum: 1000000, default: 1 }),
+							),
+							limit: t.Optional(
+								t.Integer({ minimum: 1, maximum: 100, default: 25 }),
+							),
+						}),
 						detail: {
-							summary: "List profiles from Supabase for visibility",
+							summary: "List profiles by creation date, newest first",
 						},
 					},
 				)
@@ -40,6 +51,7 @@ export const adminRouter = new Elysia({ name: "adminRoutes" })
 						}
 					},
 					{
+						params: t.Object({ id: t.String({ format: "uuid" }) }),
 						body: t.Object({
 							role: t.String({ minLength: 1 }),
 						}),

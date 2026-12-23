@@ -62,17 +62,23 @@ export const getProfileById = async (id: string): Promise<Profile | null> => {
 	return data ? mapProfile(data as ProfileRow) : null;
 };
 
-export const listProfiles = async (): Promise<Profile[]> => {
+export const listProfiles = async (page: number, limit: number) => {
+	const offset = (page - 1) * limit;
 	const { data, error } = await supabaseAdmin
 		.from("profiles")
 		.select("*")
-		.order("created_at", { ascending: false });
+		.order("created_at", { ascending: false })
+		.order("id")
+		.range(offset, offset + limit);
 
 	if (error) {
 		throw new Error(error.message);
 	}
 
-	return (data ?? []).map((row) => mapProfile(row as ProfileRow));
+	return {
+		profiles: data.slice(0, limit).map(mapProfile),
+		pagination: { page, limit, hasNext: data.length > limit },
+	};
 };
 
 export const updateProfile = async (
