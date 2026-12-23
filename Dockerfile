@@ -16,4 +16,6 @@ COPY src ./src
 USER bun
 EXPOSE 3000
 ENV PORT=3000
-CMD ["bun", "run", "src/index.ts"]
+HEALTHCHECK --interval=30s --timeout=4s --start-period=5s --retries=3 \
+  CMD ["bun", "-e", "const r=await fetch('http://127.0.0.1:'+process.env.PORT+'/health',{signal:AbortSignal.timeout(3000)});process.exit(r.ok?0:1)"]
+CMD ["bun", "src/index.ts"]

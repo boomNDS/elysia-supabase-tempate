@@ -1,56 +1,31 @@
 import { createApp } from "./app";
 import { appConfig } from "./config";
 import { appLogger } from "./lib/logger";
-import { prisma } from "./lib/prisma";
+import { pool, prisma } from "./lib/prisma";
 
-const { port } = appConfig;
-
-export const startServer = (p = port) => {
-	const app = createApp();
-
-	const server = app.listen(p, ({ hostname, port: boundPort }) => {
-		appLogger.log(
-			`Elysia is running at http://${hostname}:${boundPort}`,
-			"Buddy",
-		);
-		appLogger.log(
-			`Elysia listening on http://${hostname}:${boundPort} (pid ${process.pid})`,
-			"Server",
-		);
-		appLogger.log(
-			`Docs: http://${hostname}:${boundPort}/docs | Auth: http://${hostname}:${boundPort}/auth`,
-			"Server",
-		);
+export const startServer = (port = appConfig.port) => {
+	const app = createApp().listen(port, ({ hostname, port }) => {
+		appLogger.log(`Elysia listening on http://${hostname}:${port}`, "Server");
 	});
-
-	const shutdown = async (signal: string) => {
-		appLogger.warn(`Received ${signal}, shutting down gracefully`, "Server");
+	let draining = false;
+	const shutdown = async () => {
+		if (draining) return;
+		draining = true;
+		appLogger.log("Draining requests", "Server");
 		try {
-			if (typeof server?.stop === "function") {
-				await server.stop();
-			}
-		} catch {
-			appLogger.error(`Error stopping server`, "Server");
-		}
-
-		try {
+			await app.stop(false);
 			await prisma.$disconnect();
+			await pool.end();
+			appLogger.log("Worker stopped", "Server");
+			process.exit(0);
 		} catch {
-			appLogger.error(`Error disconnecting Prisma`, "Server");
+			appLogger.error("Worker shutdown failed", "Server");
+			process.exit(1);
 		}
-
-		process.exit(0);
 	};
-
-	for (const signal of ["SIGINT", "SIGTERM"]) {
-		process.on(signal, () => {
-			void shutdown(signal);
-		});
-	}
-
-	return server;
+	process.on("SIGTERM", shutdown);
+	process.on("SIGINT", shutdown);
+	return app;
 };
 
-if (import.meta.main) {
-	startServer();
-}
+if (import.meta.main) startServer();
