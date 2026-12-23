@@ -16,8 +16,19 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: localtest
+          POSTGRES_DB: template_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d template_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgresql://user:pass@localhost:5432/db
+      DATABASE_URL: postgresql://postgres:localtest@127.0.0.1:5432/template_test
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -32,11 +43,13 @@ jobs:
       - run: bun run lint
       - run: bun run check
       - run: bun test
+      - run: bunx prisma migrate deploy
+      - run: TEST_DATABASE_URL="$DATABASE_URL" bun tests/database.integration.ts
       - name: Build production image
         run: docker build -t template-ci .
       - name: Check container health
         run: |
-          docker run -d --name api -p 127.0.0.1:3000:3000 \
+          docker run -d --name api --network host \
             -e NODE_ENV=production -e WORKERS=1 -e DATABASE_URL \
             -e CORS_ORIGINS=https://example.invalid \
             -e SUPABASE_URL=https://example.invalid \
@@ -44,3 +57,4 @@ jobs:
           trap 'docker logs api; docker rm -f api' EXIT
           curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 5 \
             http://127.0.0.1:3000/health | jq -e '.status == 200 and (.data.uptimeMs | type == "number")'
+          curl -fsS --max-time 5 http://127.0.0.1:3000/ready | jq -e '.data.ready == true'
