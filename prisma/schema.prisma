@@ -16,6 +16,7 @@ model Profile {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([role])
+  @@index([createdAt])
   @@map("profiles")
 }
 
@@ -23,5 +24,6 @@ model RateLimit {
   key         String @id
   count       Int
   lastRequest Int
+  @@index([lastRequest])
   @@map("rate_limit")
 }
