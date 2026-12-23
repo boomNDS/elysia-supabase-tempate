@@ -22,6 +22,7 @@ function responses<T extends TSchema>(data: T) {
 	return {
 		...probeResponses(data),
 		400: failure(400, "validation failed"),
+		413: failure(413, "request body too large"),
 		429: failure(429, "too many requests"),
 		503: failure(503, "rate limiter unavailable"),
 	};

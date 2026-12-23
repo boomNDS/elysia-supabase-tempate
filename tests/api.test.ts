@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 Object.assign(process.env, {
 	NODE_ENV: "test",
+	MAX_BODY_BYTES: "65536",
 	RESEND_API_KEY: "",
 	RATE_LIMIT_MAX: "100",
 	CORS_ORIGINS: "https://example.invalid",
@@ -168,5 +169,20 @@ test("invalid response payloads are server errors", async () => {
 	expect(await res.json()).toEqual({
 		status: 500,
 		message: "internal server error",
+	});
+});
+
+test("request limits count bytes without relying on a length header", async () => {
+	const response = await app.handle(
+		new Request("http://localhost/auth/login", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ name: "é".repeat(33000) }),
+		}),
+	);
+	expect(response.status).toBe(413);
+	expect(await response.json()).toEqual({
+		status: 413,
+		message: "request body too large",
 	});
 });

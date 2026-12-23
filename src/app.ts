@@ -13,15 +13,21 @@ import { runCleanup } from "./services/cleanup";
 import { pingSupabase } from "./services/keepalive";
 import { claimWindow, requestRetryAfter } from "./services/limits";
 import { ApiError } from "./utils/api-error";
+import { oversized } from "./utils/body-limit";
 import { docsGuard } from "./utils/docs-guard";
+import { clientAddress, trustedNetworks } from "./utils/proxy";
 import { jsonError, responseTransformer, withStatus } from "./utils/response";
 import { securityHeaders } from "./utils/security";
 
 const { corsOrigins } = appConfig;
+const trusted = trustedNetworks(appConfig.trustedProxies);
 
 export const createApp = () => {
 	const requests = new WeakMap<Request, { id: string; start: number }>();
-	const app = new Elysia({ name: "elysia-supabase-template" })
+	const app = new Elysia({
+		name: "elysia-supabase-template",
+		serve: { maxRequestBodySize: appConfig.maxBodyBytes },
+	})
 		.onRequest(({ request, set }) => {
 			const id = crypto.randomUUID();
 			requests.set(request, { id, start: performance.now() });
@@ -63,6 +69,8 @@ export const createApp = () => {
 		)
 		.use(securityHeaders())
 		.onRequest(async ({ request, server }) => {
+			if (await oversized(request, appConfig.maxBodyBytes, Boolean(server)))
+				return jsonError(413, "request body too large");
 			const path = new URL(request.url).pathname;
 			if (
 				path === "/health" ||
@@ -72,9 +80,14 @@ export const createApp = () => {
 				return;
 			// In-process app.handle tests have no network peer.
 			if (!server) return;
-			const ip = server.requestIP(request)?.address;
-			if (!ip) return jsonError(503, "client address unavailable");
+			const peer = server.requestIP(request)?.address;
+			if (!peer) return jsonError(503, "client address unavailable");
 			try {
+				const ip = clientAddress(
+					peer,
+					request.headers.get("x-forwarded-for"),
+					trusted,
+				);
 				const seconds = await requestRetryAfter(ip, path);
 				if (seconds) {
 					const response = jsonError(429, "too many requests");
