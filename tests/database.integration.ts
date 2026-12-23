@@ -6,9 +6,13 @@ assert.equal(db.pathname, "/template_test");
 Object.assign(process.env, {
 	DATABASE_URL: db.href,
 	NODE_ENV: "test",
-	RATE_LIMIT_MAX: "3",
+	RATE_LIMIT_MAX: "11",
 	RATE_LIMIT_WINDOW_MS: "3600000",
 	SIGNUP_RATE_LIMIT_MAX: "1",
+	LOGIN_RATE_LIMIT_MAX: "1",
+	RECOVERY_RATE_LIMIT_MAX: "1",
+	MAGIC_LINK_RATE_LIMIT_MAX: "1",
+	AUTH_RATE_LIMIT_WINDOW_MS: "3600000",
 	SIGNUP_RATE_LIMIT_WINDOW_MS: "3600000",
 	SUPABASE_URL: "https://example.invalid",
 	SUPABASE_PUBLISHABLE_KEY: "test",
@@ -22,7 +26,7 @@ const apps = [createApp(), createApp()];
 const key = `test:${crypto.randomUUID()}`;
 const clean = () =>
 	pool.query(
-		"DELETE FROM rate_limit WHERE key LIKE $1 OR key LIKE 'api:127.0.0.1:%' OR key LIKE 'signup:127.0.0.1:%'",
+		"DELETE FROM rate_limit WHERE key LIKE $1 OR key LIKE 'api:127.0.0.1:%' OR key ~ '^(signup|login|forgot-password|reset-password|magic-link):127[.]0[.]0[.]1:'",
 		[`${key}:%`],
 	);
 try {
@@ -46,17 +50,27 @@ try {
 		message: "ok",
 		data: { ready: true },
 	});
-	for (const [i, expected] of [400, 429].entries()) {
-		const res = await fetch(`${urls[i]}/auth/signup`, {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: "{}",
-		});
-		assert.equal(res.status, expected);
-	}
+	for (const endpoint of [
+		"signup",
+		"login",
+		"forgot-password",
+		"reset-password",
+		"magic-link",
+	])
+		for (const [i, expected] of [400, 429].entries()) {
+			const res = await fetch(`${urls[i]}/auth/${endpoint}${i ? "/" : ""}`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: "{}",
+			});
+			assert.equal(res.status, expected);
+			if (expected === 429)
+				assert.ok(Number(res.headers.get("retry-after")) > 0);
+		}
 	for (const [i, expected] of [401, 429].entries()) {
 		const res = await fetch(`${urls[i]}/auth/me`);
 		assert.equal(res.status, expected);
+		if (expected === 429) assert.ok(Number(res.headers.get("retry-after")) > 0);
 	}
 	assert.equal((await fetch(`${urls[0]}/health`)).status, 200);
 	console.log(

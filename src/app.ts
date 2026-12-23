@@ -10,13 +10,13 @@ import { emailRouter } from "./routes/email.routes";
 import { systemRouter } from "./routes/system.routes";
 import { runCleanup } from "./services/cleanup";
 import { pingSupabase } from "./services/keepalive";
-import { claimWindow } from "./services/limits";
+import { claimWindow, requestRetryAfter } from "./services/limits";
 import { ApiError } from "./utils/api-error";
 import { docsGuard } from "./utils/docs-guard";
 import { jsonError, responseTransformer, withStatus } from "./utils/response";
 import { securityHeaders } from "./utils/security";
 
-const { corsOrigins, rateLimitMax, rateLimitWindowMs } = appConfig;
+const { corsOrigins } = appConfig;
 
 export const createApp = () => {
 	const requests = new WeakMap<Request, { id: string; start: number }>();
@@ -50,6 +50,14 @@ export const createApp = () => {
 			if (code === "NOT_FOUND") return withStatus(set, 404, "not found");
 			return withStatus(set, 500, "internal server error");
 		})
+		.use(
+			cors({
+				origin: corsOrigins.length === 1 ? corsOrigins[0] : corsOrigins,
+				credentials: true,
+				exposeHeaders: ["x-request-id", "retry-after"],
+			}),
+		)
+		.use(securityHeaders())
 		.onRequest(async ({ request, server }) => {
 			const path = new URL(request.url).pathname;
 			if (
@@ -63,17 +71,12 @@ export const createApp = () => {
 			const ip = server.requestIP(request)?.address;
 			if (!ip) return jsonError(503, "client address unavailable");
 			try {
-				if (!(await claimWindow(`api:${ip}`, rateLimitWindowMs, rateLimitMax)))
-					return jsonError(429, "too many requests");
-				if (
-					(path === "/auth/signup" || path === "/auth/signup/") &&
-					!(await claimWindow(
-						`signup:${ip}`,
-						appConfig.signupRateLimitWindowMs,
-						appConfig.signupRateLimitMax,
-					))
-				)
-					return jsonError(429, "too many requests");
+				const seconds = await requestRetryAfter(ip, path);
+				if (seconds) {
+					const response = jsonError(429, "too many requests");
+					response.headers.set("Retry-After", String(seconds));
+					return response;
+				}
 			} catch {
 				return jsonError(503, "rate limiter unavailable");
 			}
@@ -100,14 +103,6 @@ export const createApp = () => {
 				},
 			}),
 		)
-		.use(
-			cors({
-				origin: corsOrigins.length === 1 ? corsOrigins[0] : corsOrigins,
-				credentials: true,
-				exposeHeaders: ["x-request-id"],
-			}),
-		)
-		.use(securityHeaders())
 		.use(responseTransformer())
 		.use(
 			cron({
