@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
 import { listProfiles, updateProfileRole } from "../services/profiles";
-import { type AuthSession, requireAdmin } from "../utils/auth";
-import { withStatus } from "../utils/response";
+import { ApiError } from "../utils/api-error";
+import { requireAdmin } from "../utils/auth";
 
 export const adminRouter = new Elysia({ name: "adminRoutes" })
 	.use(requireAdmin())
@@ -15,13 +15,12 @@ export const adminRouter = new Elysia({ name: "adminRoutes" })
 			app
 				.get(
 					"/admin/users",
-					async (ctx) => {
-						const { session } = ctx as typeof ctx & { session: AuthSession };
+					async ({ session }) => {
 						try {
 							const profiles = await listProfiles();
 							return { profiles, viewer: session.user };
 						} catch {
-							return withStatus(ctx.set, 500, "failed to list profiles");
+							throw new ApiError(500, "failed to list profiles");
 						}
 					},
 					{
@@ -32,16 +31,12 @@ export const adminRouter = new Elysia({ name: "adminRoutes" })
 				)
 				.patch(
 					"/admin/users/:id/role",
-					async (ctx) => {
-						const { params, body } = ctx as typeof ctx & {
-							params: { id: string };
-							body: { role: string };
-						};
+					async ({ body, params }) => {
 						try {
 							const profile = await updateProfileRole(params.id, body.role);
 							return { profile };
 						} catch {
-							return withStatus(ctx.set, 500, "failed to update role");
+							throw new ApiError(500, "failed to update role");
 						}
 					},
 					{

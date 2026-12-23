@@ -21,11 +21,15 @@ export const forgotPasswordSchema = t.Object({
 });
 
 export const resetPasswordSchema = t.Object({
-	accessToken: t.String({ minLength: 10 }),
+	accessToken: t.Optional(t.String({ minLength: 10 })),
 	password: t.String({ minLength: appConfig.signupMinPasswordLength }),
 });
 
 export const updateProfileSchema = t.Object({
 	name: t.Optional(t.String({ minLength: 1 })),
 	avatarUrl: t.Optional(t.String({ minLength: 1 })),
+});
+
+export const refreshSchema = t.Object({
+	refreshToken: t.String({ minLength: 1 }),
 });

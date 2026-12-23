@@ -1,71 +1,39 @@
-import type { User } from "@supabase/supabase-js";
 import { Elysia } from "elysia";
 import { appConfig } from "../config";
 import { supabaseAdmin } from "../lib/supabase";
 import { ensureProfile } from "../services/auth-service";
-import { getProfileById, type Profile } from "../services/profiles";
-import { jsonError } from "./response";
+import { getProfileById } from "../services/profiles";
+import { ApiError } from "./api-error";
 
-export type AuthSession = {
-	user: User;
-	profile: Profile | null;
-	accessToken: string;
-};
+export const getAccessToken = (request: Request) =>
+	request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
 
-export const getAccessToken = (request: Request) => {
-	const authHeader = request.headers.get("authorization") ?? "";
-	if (!authHeader.toLowerCase().startsWith("bearer ")) return null;
-	return authHeader.slice(7).trim();
-};
+export async function authenticate(request: Request, adminOnly = false) {
+	const accessToken = getAccessToken(request);
+	if (!accessToken) throw new ApiError(401, "unauthorized");
+	const {
+		data: { user },
+		error,
+	} = await supabaseAdmin.auth.getUser(accessToken);
+	if (error || !user) throw new ApiError(401, "unauthorized");
+	const profile =
+		(await getProfileById(user.id)) ??
+		(await ensureProfile(
+			user.id,
+			user.user_metadata?.name ?? user.email ?? "User",
+		));
+	if (
+		profile.banned ||
+		(adminOnly &&
+			profile.role !== appConfig.adminRole &&
+			!appConfig.adminEmails.includes(user.email ?? ""))
+	)
+		throw new ApiError(403, "forbidden");
+	return { user, profile, accessToken };
+}
 
-export const requireSession = () =>
-	new Elysia().derive<{ session: AuthSession }, "scoped">(
-		{ as: "scoped" },
-		async ({ request }) => {
-			const accessToken = getAccessToken(request);
-			if (!accessToken) {
-				throw jsonError(401, "unauthorized");
-			}
-
-			const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
-			if (error || !data.user) {
-				throw jsonError(401, "unauthorized");
-			}
-
-			let profile: Profile | null;
-			try {
-				profile = await getProfileById(data.user.id);
-				if (!profile) {
-					profile = await ensureProfile(
-						data.user.id,
-						data.user.user_metadata?.name ?? data.user.email ?? "User",
-					);
-				}
-			} catch {
-				throw jsonError(500, "failed to load profile");
-			}
-
-			if (profile?.banned) throw jsonError(403, "forbidden");
-			return { session: { user: data.user, profile, accessToken } };
-		},
-	);
-
-export const requireAdmin = () =>
-	requireSession().derive<{ session: AuthSession }, "scoped">(
-		{ as: "scoped" },
-		(ctx) => {
-			const { session } = ctx;
-			const allowlist = appConfig.adminEmails;
-			const hasRole = session.profile?.role === appConfig.adminRole;
-			const isAllowlisted =
-				allowlist.length === 0
-					? false
-					: allowlist.includes(session.user.email ?? "");
-
-			if (!hasRole && !isAllowlisted) {
-				throw jsonError(403, "forbidden");
-			}
-
-			return { session };
-		},
-	);
+export const requireSession = (adminOnly = false) =>
+	new Elysia().derive({ as: "scoped" }, async ({ request }) => ({
+		session: await authenticate(request, adminOnly),
+	}));
+export const requireAdmin = () => requireSession(true);

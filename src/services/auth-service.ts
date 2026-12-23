@@ -1,6 +1,13 @@
 import { appConfig } from "../config";
 import { appLogger } from "../lib/logger";
-import { upsertProfile } from "./profiles";
+import { createPublicClient, supabaseAdmin } from "../lib/supabase";
+import type * as schemas from "../schemas/auth";
+import { ApiError } from "../utils/api-error";
+import {
+	checkPasswordComplexity,
+	checkPwnedPassword,
+} from "../utils/passwords";
+import { getProfileById, updateProfile, upsertProfile } from "./profiles";
 
 const isUuid = (value: string) =>
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -41,3 +48,212 @@ export const logSupabaseAuthResult = (
 		"Auth",
 	);
 };
+
+async function recommendations(password: string) {
+	const passwordRecommendations: string[] = [];
+	const complexity = checkPasswordComplexity(password);
+	if (!complexity.ok) {
+		passwordRecommendations.push(...complexity.errors);
+	}
+
+	if (appConfig.signupPwnedChecks) {
+		try {
+			const pwned = await checkPwnedPassword(password);
+			if (pwned.compromised) {
+				passwordRecommendations.push("avoid known breached passwords");
+			}
+		} catch {
+			// Best-effort recommendation only.
+		}
+	}
+	return passwordRecommendations;
+}
+
+export async function forgotPassword(
+	body: typeof schemas.forgotPasswordSchema.static,
+) {
+	const { error } = await createPublicClient().auth.resetPasswordForEmail(
+		body.email,
+		appConfig.passwordResetRedirectUrl
+			? { redirectTo: appConfig.passwordResetRedirectUrl }
+			: undefined,
+	);
+
+	if (error) {
+		throw new ApiError(400, "failed to send reset email");
+	}
+
+	return { sent: true };
+}
+
+export async function resetPassword(
+	body: typeof schemas.resetPasswordSchema.static,
+	bearer?: string,
+) {
+	const accessToken = body.accessToken ?? bearer;
+	if (!accessToken) {
+		throw new ApiError(401, "missing access token");
+	}
+
+	const passwordRecommendations = await recommendations(body.password);
+
+	const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
+	if (error || !data.user) {
+		throw new ApiError(401, "unauthorized");
+	}
+
+	const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
+		data.user.id,
+		{
+			password: body.password,
+		},
+	);
+
+	if (updateError) {
+		throw new ApiError(400, "failed to reset password");
+	}
+
+	return { passwordRecommendations };
+}
+
+export async function login(body: typeof schemas.loginSchema.static) {
+	const { data, error } = await createPublicClient().auth.signInWithPassword({
+		email: body.email,
+		password: body.password,
+	});
+
+	logSupabaseAuthResult("login", {
+		error: error ?? null,
+		userId: data.user?.id,
+	});
+
+	if (error || !data.user) {
+		throw new ApiError(401, "invalid credentials");
+	}
+
+	let profile: Awaited<ReturnType<typeof ensureProfile>>;
+	try {
+		profile = await ensureProfile(
+			data.user.id,
+			data.user.user_metadata?.name ?? data.user.email ?? "User",
+		);
+	} catch {
+		appLogger.error(`profile upsert failed`, "Auth");
+		throw new ApiError(500, "failed to sync profile");
+	}
+
+	if (profile.banned) {
+		throw new ApiError(403, "user is banned");
+	}
+
+	return {
+		accessToken: data.session?.access_token ?? null,
+		refreshToken: data.session?.refresh_token ?? null,
+		user: data.user,
+		profile,
+	};
+}
+
+export async function signup(body: typeof schemas.signupSchema.static) {
+	const passwordRecommendations = await recommendations(body.password);
+
+	const { data, error } = await createPublicClient().auth.signUp({
+		email: body.email,
+		password: body.password,
+		options: {
+			data: { name: body.name },
+			emailRedirectTo: appConfig.magicLinkRedirectUrl,
+		},
+	});
+
+	logSupabaseAuthResult("signup", {
+		error: error ?? null,
+		userId: data.user?.id,
+	});
+
+	if (error || !data.user || data.user.identities?.length === 0) {
+		throw new ApiError(400, "unable to sign up");
+	}
+
+	let profile: Awaited<ReturnType<typeof ensureProfile>>;
+	try {
+		profile = await ensureProfile(data.user.id, body.name);
+	} catch {
+		appLogger.error(`profile upsert failed`, "Auth");
+		throw new ApiError(500, "failed to sync profile");
+	}
+
+	return {
+		user: data.user,
+		session: data.session ?? null,
+		accessToken: data.session?.access_token ?? null,
+		refreshToken: data.session?.refresh_token ?? null,
+		profile,
+		passwordRecommendations,
+	};
+}
+
+export async function magicLink(body: typeof schemas.magicLinkSchema.static) {
+	const { error } = await createPublicClient().auth.signInWithOtp({
+		email: body.email,
+		options: appConfig.magicLinkRedirectUrl
+			? { emailRedirectTo: appConfig.magicLinkRedirectUrl }
+			: undefined,
+	});
+
+	if (error) {
+		throw new ApiError(400, "failed to send magic link");
+	}
+
+	return { sent: true };
+}
+
+export async function refresh(body: typeof schemas.refreshSchema.static) {
+	const { data, error } = await createPublicClient().auth.refreshSession({
+		refresh_token: body.refreshToken,
+	});
+	if (error || !data.session) throw new ApiError(401, "invalid refresh token");
+	const profile = await getProfileById(data.session.user.id);
+	if (profile?.banned) throw new ApiError(403, "user is banned");
+	return {
+		accessToken: data.session.access_token,
+		refreshToken: data.session.refresh_token,
+	};
+}
+
+export async function editProfile(
+	body: typeof schemas.updateProfileSchema.static,
+	userId: string,
+) {
+	if (body.name || body.avatarUrl) {
+		const userMetadata: Record<string, string> = {};
+		if (body.name) userMetadata.name = body.name;
+		if (body.avatarUrl) userMetadata.avatar_url = body.avatarUrl;
+
+		const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+			user_metadata: userMetadata,
+		});
+		if (error) {
+			throw new ApiError(400, "failed to update auth metadata");
+		}
+	}
+
+	const updated = await updateProfile(userId, {
+		name: body.name,
+		avatarUrl: body.avatarUrl,
+	});
+
+	return { profile: updated };
+}
+
+export async function logout(accessToken: string) {
+	const { error } = await supabaseAdmin.auth.admin.signOut(
+		accessToken,
+		"local",
+	);
+	if (error) {
+		throw new ApiError(400, "failed to sign out");
+	}
+
+	return { success: true };
+}

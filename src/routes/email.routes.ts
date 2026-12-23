@@ -2,17 +2,17 @@ import { Elysia } from "elysia";
 
 import { sendEmailSchema } from "../schemas/email";
 import { sendWelcomeEmail } from "../services/email";
+import { ApiError } from "../utils/api-error";
 import { requireAdmin } from "../utils/auth";
-import { withStatus } from "../utils/response";
 export const emailRouter = new Elysia({ name: "emailRoutes" })
 	.use(requireAdmin())
 	.post(
 		"/email/send",
-		async ({ body, set }) => {
+		async ({ body }) => {
 			try {
 				await sendWelcomeEmail(body.to, body.name);
 			} catch {
-				return withStatus(set, 400, "failed to send email");
+				throw new ApiError(400, "failed to send email");
 			}
 
 			return { sent: true };

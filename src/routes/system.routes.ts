@@ -1,17 +1,17 @@
 import { Elysia } from "elysia";
 import { pool } from "../lib/prisma";
-import { withStatus } from "../utils/response";
+import { ApiError } from "../utils/api-error";
 
 export const systemRouter = new Elysia({ name: "systemRoutes" })
 	.get(
 		"/health",
-		({ set }) => {
+		() => {
 			try {
 				return {
 					uptimeMs: Math.round(process.uptime() * 1000),
 				};
 			} catch {
-				return withStatus(set, 500, "health check failed");
+				throw new ApiError(500, "health check failed");
 			}
 		},
 		{
@@ -23,13 +23,13 @@ export const systemRouter = new Elysia({ name: "systemRoutes" })
 	)
 	.get(
 		"/ready",
-		async ({ set }) => {
+		async () => {
 			try {
 				const probe = { text: "SELECT 1", query_timeout: 2000 };
 				await pool.query(probe);
 				return { ready: true };
 			} catch {
-				return withStatus(set, 503, "database unavailable");
+				throw new ApiError(503, "database unavailable");
 			}
 		},
 		{ detail: { summary: "Database readiness", tags: ["system"] } },

@@ -113,3 +113,15 @@ test("readiness fails safely when PostgreSQL is unavailable", async () => {
 		message: "database unavailable",
 	});
 });
+
+test("unexpected errors never expose their original message", async () => {
+	const failing = createApp().get("/failure", () => {
+		throw new Error("private diagnostic");
+	});
+	const res = await failing.handle(new Request("http://localhost/failure"));
+	expect(res.status).toBe(500);
+	expect(await res.json()).toEqual({
+		status: 500,
+		message: "internal server error",
+	});
+});

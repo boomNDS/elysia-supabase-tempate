@@ -11,6 +11,7 @@ import { systemRouter } from "./routes/system.routes";
 import { runCleanup } from "./services/cleanup";
 import { pingSupabase } from "./services/keepalive";
 import { claimWindow } from "./services/limits";
+import { ApiError } from "./utils/api-error";
 import { docsGuard } from "./utils/docs-guard";
 import { jsonError, responseTransformer, withStatus } from "./utils/response";
 import { securityHeaders } from "./utils/security";
@@ -43,7 +44,10 @@ export const createApp = () => {
 				);
 		})
 		.onError(({ code, set, error }) => {
-			if (error instanceof Response) return error;
+			if (error instanceof ApiError)
+				return withStatus(set, error.status, error.message);
+			if (code === "VALIDATION" && error.type === "response")
+				return withStatus(set, 500, "internal server error");
 			if (code === "VALIDATION")
 				return withStatus(set, 400, "validation failed");
 			if (code === "PARSE") return withStatus(set, 400, "invalid request");
