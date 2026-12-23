@@ -1,6 +1,6 @@
 import { Elysia, t } from "elysia";
 import { listProfiles, updateProfileRole } from "../services/profiles";
-import { AuthSession, requireAdmin } from "../utils/auth";
+import { type AuthSession, requireAdmin } from "../utils/auth";
 import { withStatus } from "../utils/response";
 
 export const adminRouter = new Elysia({ name: "adminRoutes" })

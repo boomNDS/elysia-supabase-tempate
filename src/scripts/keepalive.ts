@@ -5,7 +5,7 @@ const run = async () => {
 	console.log("supabase keepalive ping ok");
 };
 
-run().catch((err) => {
+run().catch(() => {
 	console.error(`supabase keepalive ping failed`);
 	process.exit(1);
 });

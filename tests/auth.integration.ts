@@ -27,11 +27,11 @@ const email = `integration-${crypto.randomUUID()}@example.com`;
 const password = `Aa9!${crypto.randomUUID()}`;
 async function call(path: string, body?: object, token?: string, status = 200) {
 	const response = await app.handle(
-		new Request("http://localhost" + path, {
+		new Request(`http://localhost${path}`, {
 			method: body ? "POST" : "GET",
 			headers: {
 				"content-type": "application/json",
-				...(token ? { authorization: "Bearer " + token } : {}),
+				...(token ? { authorization: `Bearer ${token}` } : {}),
 			},
 			body: JSON.stringify(body),
 		}),
@@ -63,7 +63,7 @@ try {
 	await call("/admin/users", undefined, token, 403);
 	await call("/email/send", { to: email }, token, 403);
 	const browser = createClient(url, anon, {
-		global: { headers: { Authorization: "Bearer " + token } },
+		global: { headers: { Authorization: `Bearer ${token}` } },
 	});
 	for (const table of ["profiles", "rate_limit"]) {
 		const { data, error } = await browser.from(table).select("*");
@@ -100,7 +100,7 @@ try {
 		type: "recovery",
 	});
 	assert.ok(verified.data.session);
-	const changed = password + "New";
+	const changed = `${password}New`;
 	await call("/auth/reset-password", {
 		accessToken: verified.data.session.access_token,
 		password: changed,

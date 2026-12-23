@@ -24,7 +24,7 @@ export const docsGuard = () => {
 		const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
 		if (error || !data.user) return jsonError(401, "unauthorized");
 
-		let profile;
+		let profile: Awaited<ReturnType<typeof getProfileById>>;
 		try {
 			profile = await getProfileById(data.user.id);
 			if (!profile) {

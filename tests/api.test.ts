@@ -55,7 +55,7 @@ test("production docs require authorization", async () => {
 		const production = createApp();
 		for (const path of ["/docs", "/docs/json"]) {
 			const res = await production.handle(
-				new Request("http://localhost" + path),
+				new Request(`http://localhost${path}`),
 			);
 			expect(res.status).toBe(401);
 		}
@@ -85,7 +85,7 @@ for (const [path, method, body] of [
 ] as const) {
 	test(`${path} requires authentication`, async () => {
 		const res = await app.handle(
-			new Request("http://localhost" + path, {
+			new Request(`http://localhost${path}`, {
 				method,
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify(body),
@@ -98,7 +98,7 @@ for (const [path, method, body] of [
 test("request IDs are distinct on success and errors", async () => {
 	const ids = new Set<string>();
 	for (const path of ["/health", "/auth/me", "/missing"]) {
-		const response = await app.handle(new Request("http://localhost" + path));
+		const response = await app.handle(new Request(`http://localhost${path}`));
 		const id = response.headers.get("x-request-id");
 		expect(id).toBeTruthy();
 		if (id) ids.add(id);

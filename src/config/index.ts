@@ -17,7 +17,6 @@ export const appConfig = {
 	corsOrigins: list(env.CORS_ORIGINS, ["*"]),
 	rateLimitWindowMs: num(env.RATE_LIMIT_WINDOW_MS, 60_000),
 	rateLimitMax: num(env.RATE_LIMIT_MAX, 100),
-	logLevel: (env.LOG_LEVEL ?? "info") as any,
 	resendApiKey: env.RESEND_API_KEY,
 	emailFrom: env.EMAIL_FROM ?? "Buddy <no-reply@example.com>",
 	nodeEnv: env.NODE_ENV,

@@ -19,11 +19,11 @@ const { createApp } = await import("../src/app");
 const { pool } = await import("../src/lib/prisma");
 const { claimWindow } = await import("../src/services/limits");
 const apps = [createApp(), createApp()];
-const key = "test:" + crypto.randomUUID();
+const key = `test:${crypto.randomUUID()}`;
 const clean = () =>
 	pool.query(
 		"DELETE FROM rate_limit WHERE key LIKE $1 OR key LIKE 'api:127.0.0.1:%' OR key LIKE 'signup:127.0.0.1:%'",
-		[key + ":%"],
+		[`${key}:%`],
 	);
 try {
 	await clean();
@@ -37,9 +37,9 @@ try {
 	assert.equal(claims.filter(Boolean).length, 1);
 	const urls = apps.map((app) => {
 		app.listen({ hostname: "127.0.0.1", port: 0 });
-		return "http://127.0.0.1:" + app.server?.port;
+		return `http://127.0.0.1:${app.server?.port}`;
 	});
-	const ready = await fetch(urls[0] + "/ready");
+	const ready = await fetch(`${urls[0]}/ready`);
 	assert.equal(ready.status, 200);
 	assert.deepEqual(await ready.json(), {
 		status: 200,
@@ -47,7 +47,7 @@ try {
 		data: { ready: true },
 	});
 	for (const [i, expected] of [400, 429].entries()) {
-		const res = await fetch(urls[i] + "/auth/signup", {
+		const res = await fetch(`${urls[i]}/auth/signup`, {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: "{}",
@@ -55,10 +55,10 @@ try {
 		assert.equal(res.status, expected);
 	}
 	for (const [i, expected] of [401, 429].entries()) {
-		const res = await fetch(urls[i] + "/auth/me");
+		const res = await fetch(`${urls[i]}/auth/me`);
 		assert.equal(res.status, expected);
 	}
-	assert.equal((await fetch(urls[0] + "/health")).status, 200);
+	assert.equal((await fetch(`${urls[0]}/health`)).status, 200);
 	console.log(
 		"Readiness, RLS, concurrent claims and shared HTTP limits passed",
 	);

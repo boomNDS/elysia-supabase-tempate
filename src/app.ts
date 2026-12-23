@@ -63,12 +63,12 @@ export const createApp = () => {
 			const ip = server.requestIP(request)?.address;
 			if (!ip) return jsonError(503, "client address unavailable");
 			try {
-				if (!(await claimWindow("api:" + ip, rateLimitWindowMs, rateLimitMax)))
+				if (!(await claimWindow(`api:${ip}`, rateLimitWindowMs, rateLimitMax)))
 					return jsonError(429, "too many requests");
 				if (
 					(path === "/auth/signup" || path === "/auth/signup/") &&
 					!(await claimWindow(
-						"signup:" + ip,
+						`signup:${ip}`,
 						appConfig.signupRateLimitWindowMs,
 						appConfig.signupRateLimitMax,
 					))

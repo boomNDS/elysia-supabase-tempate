@@ -12,7 +12,7 @@ import {
 } from "../schemas/auth";
 import { ensureProfile, logSupabaseAuthResult } from "../services/auth-service";
 import { getProfileById, updateProfile } from "../services/profiles";
-import { AuthSession, requireSession } from "../utils/auth";
+import { type AuthSession, requireSession } from "../utils/auth";
 import {
 	checkPasswordComplexity,
 	checkPwnedPassword,
@@ -114,13 +114,13 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 				return withStatus(set, 401, "invalid credentials");
 			}
 
-			let profile;
+			let profile: Awaited<ReturnType<typeof ensureProfile>>;
 			try {
 				profile = await ensureProfile(
 					data.user.id,
 					data.user.user_metadata?.name ?? data.user.email ?? "User",
 				);
-			} catch (err) {
+			} catch {
 				appLogger.error(`profile upsert failed`, "Auth");
 				return withStatus(set, 500, "failed to sync profile");
 			}
@@ -183,10 +183,10 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 				return withStatus(set, 400, "unable to sign up");
 			}
 
-			let profile;
+			let profile: Awaited<ReturnType<typeof ensureProfile>>;
 			try {
 				profile = await ensureProfile(data.user.id, body.name);
-			} catch (err) {
+			} catch {
 				appLogger.error(`profile upsert failed`, "Auth");
 				return withStatus(set, 500, "failed to sync profile");
 			}
