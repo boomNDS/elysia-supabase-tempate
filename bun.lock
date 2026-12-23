@@ -15,7 +15,7 @@
         "@supabase/supabase-js": "^2.121.0",
         "dotenv": "^17.4.2",
         "elysia": "^1.4.34",
-        "hibp": "^15.2.1",
+        "hibp": "^16.0.1",
         "pg": "^8.23.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -355,7 +355,7 @@
 
     "graphmatch": ["graphmatch@1.1.1", "", {}, "sha512-5ykVn/EXM1hF0XCaWh05VbYvEiOL2lY1kBxZtaYsyvjp7cmWOU1XsAdfQBwClraEofXDT197lFbXOEVMHpvQOg=="],
 
-    "hibp": ["hibp@15.2.1", "", {}, "sha512-f7FxrlBz5FGd/J7tx9DR1cCQNIzKTl4BLZzgRXeQblzcO/xiWGrvXBMwztRzjJVeFACpED6P+iVmU7of9eFqyA=="],
+    "hibp": ["hibp@16.0.1", "", {}, "sha512-DBXJUs5uFqQ0QuIBP0am8HsSbThG+MWxKyWM8PdMGvA79aVRH3oIblAuBlSTtpdgrOFZtQekp9z2aHZ9UQAlrA=="],
 
     "html-to-text": ["html-to-text@10.0.1", "", { "dependencies": { "@selderee/plugin-htmlparser2": "~0.12.0", "deepmerge-ts": "^8.0.1", "dom-serializer": "^2.0.0", "htmlparser2": "^10.1.0", "selderee": "~0.12.0" } }, "sha512-GiVhRI1BatGARSCmlXWNCjDT0cWrwBWoeduLoV0WSKAgaV/wa+hUWy5LiQLUs4UwiUrE52ZCMfBGiKD87TDPrg=="],
 
