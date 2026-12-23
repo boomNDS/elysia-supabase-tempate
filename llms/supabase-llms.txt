@@ -8,3 +8,4 @@
 - [Supabase Reference (Python)](https://supabase.com/llms/python.txt)
 - [Supabase Reference (C#)](https://supabase.com/llms/csharp.txt)
 - [Supabase CLI Reference](https://supabase.com/llms/cli.txt)
+- [Supabase JavaScript releases](https://github.com/supabase/supabase-js/releases)

@@ -29,7 +29,10 @@ export const ensureProfile = async (userId: unknown, name: unknown) => {
 
 export const logSupabaseAuthResult = (
 	action: string,
-	result: { error?: { message: string; name?: string } | null; userId?: string },
+	result: {
+		error?: { message: string; name?: string } | null;
+		userId?: string;
+	},
 ) => {
 	if (appConfig.nodeEnv === "production") return;
 	const errorLabel = result.error

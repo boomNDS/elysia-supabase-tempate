@@ -1,10 +1,10 @@
-import { Elysia } from "elysia";
 import type { User } from "@supabase/supabase-js";
+import { Elysia } from "elysia";
 import { appConfig } from "../config";
 import { supabaseAdmin } from "../lib/supabase";
-import { jsonError } from "./response";
 import { ensureProfile } from "../services/auth-service";
 import { getProfileById, type Profile } from "../services/profiles";
+import { jsonError } from "./response";
 
 export type AuthSession = {
 	user: User;

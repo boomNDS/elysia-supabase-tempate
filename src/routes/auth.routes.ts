@@ -1,4 +1,11 @@
 import { Elysia } from "elysia";
+import { appConfig } from "../config";
+import { appLogger } from "../lib/logger";
+import {
+	createSupabaseUserClient,
+	supabaseAdmin,
+	supabasePublic,
+} from "../lib/supabase";
 import {
 	forgotPasswordSchema,
 	loginSchema,
@@ -7,21 +14,14 @@ import {
 	signupSchema,
 	updateProfileSchema,
 } from "../schemas/auth";
-import { appConfig } from "../config";
-import { appLogger } from "../lib/logger";
-import {
-	createSupabaseUserClient,
-	supabaseAdmin,
-	supabasePublic,
-} from "../lib/supabase";
+import { ensureProfile, logSupabaseAuthResult } from "../services/auth-service";
+import { updateProfile } from "../services/profiles";
 import { AuthSession, requireSession } from "../utils/auth";
 import {
 	checkPasswordComplexity,
 	checkPwnedPassword,
 } from "../utils/passwords";
 import { withStatus } from "../utils/response";
-import { ensureProfile, logSupabaseAuthResult } from "../services/auth-service";
-import { updateProfile } from "../services/profiles";
 
 const findExistingUserByEmail = async (email: string) => {
 	const admin = supabaseAdmin.auth.admin as {
@@ -29,10 +29,7 @@ const findExistingUserByEmail = async (email: string) => {
 			data: { user: { id: string } | null };
 			error: { message: string } | null;
 		}>;
-		listUsers?: (params?: {
-			page?: number;
-			perPage?: number;
-		}) => Promise<{
+		listUsers?: (params?: { page?: number; perPage?: number }) => Promise<{
 			data: { users: Array<{ id: string; email?: string | null }> };
 			error: { message: string } | null;
 		}>;
@@ -41,10 +38,7 @@ const findExistingUserByEmail = async (email: string) => {
 	if (typeof admin.getUserByEmail === "function") {
 		const result = await admin.getUserByEmail(email);
 		if (result.error) {
-			appLogger.warn(
-				`supabase lookup failed: ${result.error.message}`,
-				"Auth",
-			);
+			appLogger.warn(`supabase lookup failed: ${result.error.message}`, "Auth");
 		}
 		return result.data.user;
 	}
@@ -65,7 +59,10 @@ const findExistingUserByEmail = async (email: string) => {
 		);
 	}
 
-	appLogger.warn("supabase admin user lookup unavailable; skipping precheck", "Auth");
+	appLogger.warn(
+		"supabase admin user lookup unavailable; skipping precheck",
+		"Auth",
+	);
 	return null;
 };
 
@@ -368,12 +365,7 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 			const supabaseUser = createSupabaseUserClient(session.accessToken);
 			const { error } = await supabaseUser.auth.signOut();
 			if (error) {
-				return withStatus(
-					ctx.set,
-					400,
-					"failed to sign out",
-					error.message,
-				);
+				return withStatus(ctx.set, 400, "failed to sign out", error.message);
 			}
 
 			return { success: true };

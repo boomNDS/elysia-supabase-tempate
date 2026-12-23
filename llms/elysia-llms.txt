@@ -125,3 +125,5 @@ Ergonomic Framework for Humans. TypeScript framework supercharged by Bun with En
 - [Validation Error - Elysia Tutorial](https://elysiajs.com/tutorial/patterns/validation-error.md)
 - [What's Next - Elysia Tutorial](https://elysiajs.com/tutorial/whats-next.md)
 - [Your First Route - Elysia Tutorial](https://elysiajs.com/tutorial/getting-started/your-first-route.md)
+
+- [Elysia 1.x release notes](https://github.com/elysiajs/elysia/releases)

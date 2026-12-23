@@ -1,9 +1,10 @@
-# elysia-supabase-template ![Bun](https://img.shields.io/badge/Bun-1.3.5-black?logo=bun&logoColor=white) ![Elysia](https://img.shields.io/badge/Elysia-1.4.19-blue) ![Biome](https://img.shields.io/badge/Biome-2.3.10-green)
+# elysia-supabase-template ![Bun](https://img.shields.io/badge/Bun-1.4.2-black?logo=bun&logoColor=white) ![Elysia](https://img.shields.io/badge/Elysia-1.4.34-blue) ![Biome](https://img.shields.io/badge/Biome-2.6.12-green)
 
 Elysia boilerplate + Supabase Auth + Postgres DB.
 Starter Elysia/Bun backend with Supabase Auth, Prisma (Postgres), React Email/Resend, clustering, rate limiting, CORS, logging, OpenAPI docs, and admin/role enforcement.
 
 ## Structure
+
 - `src/app.ts` – Elysia app factory (prefix `/`), middleware, routes.
 - `src/index.ts` – cluster bootstrap/startup.
 - `src/routes/` – route modules (`auth`, `admin`, `email`, `system`).
@@ -15,6 +16,7 @@ Starter Elysia/Bun backend with Supabase Auth, Prisma (Postgres), React Email/Re
 - `prisma/` – Prisma schema, migrations, seed.
 
 ## Overview / Architecture
+
 - **Framework/runtime**: Elysia on Bun with clustering (`cluster`), rate limiting, CORS, security headers, and OpenAPI docs at `/docs`.
 - **Auth**: Supabase Auth (email/password + magic link) with access/refresh tokens and admin guard via profiles.
 - **Data**: Prisma/Postgres `profiles` table aligned to Supabase `auth.users`. Seed creates an admin profile.
@@ -36,6 +38,7 @@ flowchart LR
 ```
 
 ## Features
+
 - Supabase Auth (email/password + magic link) with access/refresh tokens and profile sync.
 - Prisma/Postgres schema (profiles + rate limits) with seed admin profile.
 - React Email + Resend send endpoint.
@@ -43,7 +46,8 @@ flowchart LR
 - OpenAPI docs at `/docs`.
 
 ## Setup
-1. Install Bun 1.3.5+ (recommended via `asdf` with `.tool-versions`), then dependencies: `bun install`
+
+1. Install Bun 1.4.2+ (recommended via `asdf` with `.tool-versions`), then dependencies: `bun install`
 2. Copy `.env.example` to `.env` and set:
    - Required: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `CORS_ORIGINS` (explicit origins in prod, not `*`).
    - Auth/Admin: `ADMIN_ROLE`, `ADMIN_EMAILS`, `FRONTEND_URL`, `SUPABASE_MAGIC_LINK_REDIRECT_URL`, `SUPABASE_PASSWORD_RESET_REDIRECT_URL`, `SIGNUP_MIN_PASSWORD_LENGTH`, `SIGNUP_PWNED_CHECKS`, `SIGNUP_RATE_LIMIT_WINDOW_MS`, `SIGNUP_RATE_LIMIT_MAX`.
@@ -55,6 +59,7 @@ flowchart LR
 7. Commits: follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0-beta.4/) for commit messages.
 
 ## Supabase Setup Guide
+
 1. Create a new Supabase project and copy the project URL and API keys.
    - Use the new keys: `SUPABASE_PUBLISHABLE_KEY` (client) and `SUPABASE_SECRET_KEY` (server).
 2. In Supabase SQL Editor, create the `public.profiles` table if you did not run Prisma migrations against the Supabase database.
@@ -132,20 +137,22 @@ using (
    - Password reset: `${FRONTEND_URL}/auth/forget`
 
 ### Migration Note (Legacy Keys)
+
 - Supabase replaced `anon` and `service_role` keys with `publishable` and `secret`.
 - If your existing setup uses `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`, replace them with:
   - `SUPABASE_PUBLISHABLE_KEY` (client/frontend)
   - `SUPABASE_SECRET_KEY` (server-only)
 
 ## Magic Link Flow (Frontend)
+
 This backend exposes `POST /auth/magic-link` which sends the Supabase magic link email.
 
 1. Frontend requests a magic link:
 ```ts
 await fetch("http://localhost:3000/auth/magic-link", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ email }),
+	method: "POST",
+	headers: { "Content-Type": "application/json" },
+	body: JSON.stringify({ email }),
 });
 ```
 
@@ -156,40 +163,44 @@ import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const { data, error } = await supabase.auth.exchangeCodeForSession(
-  window.location.href,
+	window.location.href,
 );
 ```
 
 4. Use `data.session.access_token` as the `Authorization: Bearer <token>` header when calling protected backend endpoints like `/auth/me`.
 
 ## Frontend Auth Flow Cheat Sheet
+
 Use these patterns to complete the full auth flow from the frontend.
 
 ### 1) Signup (email + password)
+
 ```ts
 await fetch(`${API_URL}/auth/signup`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ email, password, name }),
+	method: "POST",
+	headers: { "Content-Type": "application/json" },
+	body: JSON.stringify({ email, password, name }),
 });
 ```
 
 ### 2) Login (email + password)
+
 ```ts
 const res = await fetch(`${API_URL}/auth/login`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ email, password }),
+	method: "POST",
+	headers: { "Content-Type": "application/json" },
+	body: JSON.stringify({ email, password }),
 });
 const { accessToken, refreshToken } = await res.json();
 ```
 
 ### 3) Magic link request + exchange
+
 ```ts
 await fetch(`${API_URL}/auth/magic-link`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ email }),
+	method: "POST",
+	headers: { "Content-Type": "application/json" },
+	body: JSON.stringify({ email }),
 });
 ```
 
@@ -198,47 +209,53 @@ import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const { data, error } = await supabase.auth.exchangeCodeForSession(
-  window.location.href,
+	window.location.href,
 );
 ```
 
 ### 4) Password reset
+
 ```ts
 await fetch(`${API_URL}/auth/forgot-password`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ email }),
+	method: "POST",
+	headers: { "Content-Type": "application/json" },
+	body: JSON.stringify({ email }),
 });
 ```
 
 ```ts
-const { data } = await supabase.auth.exchangeCodeForSession(window.location.href);
+const { data } = await supabase.auth.exchangeCodeForSession(
+	window.location.href,
+);
 await fetch(`${API_URL}/auth/reset-password`, {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${data.session.access_token}`,
-  },
-  body: JSON.stringify({ accessToken: data.session.access_token, password }),
+	method: "POST",
+	headers: {
+		"Content-Type": "application/json",
+		Authorization: `Bearer ${data.session.access_token}`,
+	},
+	body: JSON.stringify({ accessToken: data.session.access_token, password }),
 });
 ```
 
 ### 5) Authenticated request
+
 ```ts
 await fetch(`${API_URL}/auth/me`, {
-  headers: { Authorization: `Bearer ${accessToken}` },
+	headers: { Authorization: `Bearer ${accessToken}` },
 });
 ```
 
 ### 6) Logout
+
 ```ts
 await fetch(`${API_URL}/auth/logout`, {
-  method: "POST",
-  headers: { Authorization: `Bearer ${accessToken}` },
+	method: "POST",
+	headers: { Authorization: `Bearer ${accessToken}` },
 });
 ```
 
 ## Key Endpoints (prefix `/`)
+
 - Auth: `/auth/signup`, `/auth/login`, `/auth/magic-link`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/logout`, `/auth/me`, `/auth/profile`
 - Admin: `/admin/users`, `/admin/users/:id/role` (admin-only)
 - Email: `/email/send`
@@ -246,13 +263,32 @@ await fetch(`${API_URL}/auth/logout`, {
 - Docs: `/docs`
 
 ## Notes
+
 - Profiles live in `public.profiles`, aligned to Supabase `auth.users`. Auth is managed by Supabase; Prisma does not create auth users.
 - Roles: Prisma `Profile.role` (default `user`); seed creates admin profile. Admin checks use `ADMIN_ROLE` and optional allowlist (`ADMIN_EMAILS`).
 - Seed uses Supabase Admin API, so `SUPABASE_SECRET_KEY` must be set.
 
 ## Contributing
+
 - Open to contributions and suggestions. Feel free to open issues or PRs.
 
 ## References
+
 - Elysia best practices: https://elysiajs.com/essential/best-practice
 - Supabase Auth docs: https://supabase.com/docs/guides/auth
+
+## Upgrading from January 2026
+
+Use Bun 1.4.2 with `bun install --frozen-lockfile`. Set the environment variables described above, then run `bun run prisma:generate`, `bun run lint`, `bun run check` and `bun test`. Lint now checks without writing. Use `bun run lint:fix` to apply fixes.
+
+### Elysia 1.4.22 to 1.4.34
+
+[1.4.33](https://github.com/elysiajs/elysia/releases/tag/1.4.33) hardened request parsing and response handling. [1.4.34](https://github.com/elysiajs/elysia/releases/tag/1.4.34) fixed query array validation, header decoding in dynamic mode and default route parameters. This app uses the default compilation mode and does not set the deprecated `handler.standardHostname` option.
+
+In `src/app.ts`, `createApp()` registers the production docs guard before OpenAPI. Routes use Elysia schemas for input validation and scoped session or admin checks for protected handlers. The shared after-handler runs across the route plugins. The following application fixes affect existing clients.
+
+- Read success payloads under `data`. For example, `GET /health` now returns `{"status":200,"message":"ok","data":{"uptimeMs":123}}`.
+- Validation errors return HTTP 400 with `{"status":400,"message":"validation failed"}`. The response omits submitted values. Missing credentials on protected routes return HTTP 401 with the original error message.
+- Production requests to `/docs` and `/docs/json` require an authorized admin bearer token. The OpenAPI document keeps its standard format.
+
+Prisma CLI, client and PostgreSQL adapter are pinned together at 7.10.1. No schema migration is required for this update. Dependency overrides cover advisories in Prisma tooling and React Email's HTML parser. Recheck them when upgrading those packages, especially the domutils 4 override. The email test exercises both HTML rendering and text conversion.
