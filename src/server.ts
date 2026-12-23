@@ -30,13 +30,13 @@ export const startServer = (p = port) => {
 				await server.stop();
 			}
 		} catch (err) {
-			appLogger.error(`Error stopping server: ${err}`, "Server");
+			appLogger.error(`Error stopping server`, "Server");
 		}
 
 		try {
 			await prisma.$disconnect();
 		} catch (err) {
-			appLogger.error(`Error disconnecting Prisma: ${err}`, "Server");
+			appLogger.error(`Error disconnecting Prisma`, "Server");
 		}
 
 		process.exit(0);

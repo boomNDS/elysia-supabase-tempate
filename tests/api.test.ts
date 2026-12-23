@@ -5,7 +5,7 @@ Object.assign(process.env, {
 	RESEND_API_KEY: "",
 	RATE_LIMIT_MAX: "100",
 	CORS_ORIGINS: "https://example.invalid",
-	DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+	DATABASE_URL: "postgresql://test:test@127.0.0.1:1/test",
 	SUPABASE_URL: "https://example.invalid",
 	SUPABASE_PUBLISHABLE_KEY: "test-public",
 	SUPABASE_SECRET_KEY: "test-secret",
@@ -94,3 +94,22 @@ for (const [path, method, body] of [
 		expect(res.status).toBe(401);
 	});
 }
+
+test("request IDs are distinct on success and errors", async () => {
+	const ids = new Set<string>();
+	for (const path of ["/health", "/auth/me", "/missing"]) {
+		const response = await app.handle(new Request("http://localhost" + path));
+		const id = response.headers.get("x-request-id");
+		expect(id).toBeTruthy();
+		if (id) ids.add(id);
+	}
+	expect(ids.size).toBe(3);
+});
+test("readiness fails safely when PostgreSQL is unavailable", async () => {
+	const res = await app.handle(new Request("http://localhost/ready"));
+	expect(res.status).toBe(503);
+	expect(await res.json()).toEqual({
+		status: 503,
+		message: "database unavailable",
+	});
+});

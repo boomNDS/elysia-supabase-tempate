@@ -9,8 +9,9 @@ declare global {
 }
 
 // Prisma 7 requires driver adapters; use pg Pool + PrismaPg
-const pool = new pg.Pool({
+export const pool = new pg.Pool({
 	connectionString: appConfig.databaseUrl,
+	connectionTimeoutMillis: 2000,
 });
 
 const createClient = () => {
