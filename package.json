@@ -39,7 +39,6 @@
 		"@types/node": "^25.9.13",
 		"@types/pg": "^8.23.1",
 		"@types/react": "^19.3.4",
-		"@types/react-dom": "^19.3.0",
 		"bun-types": "1.4.2",
 		"prisma": "7.10.1",
 		"typescript": "^5.9.3"
@@ -47,7 +46,6 @@
 	"overrides": {
 		"domutils": "4.1.2",
 		"effect": "^3.22.1",
-		"lodash": "^4.17.24",
 		"mysql2": "^3.24.7"
 	}
 }
