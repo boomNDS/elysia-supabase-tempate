@@ -2,26 +2,27 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import pg from "pg";
 import { appConfig } from "../config";
+import { appLogger } from "./logger";
+
+function connect() {
+	const pool = new pg.Pool({
+		connectionString: appConfig.databaseUrl,
+		max: appConfig.poolMax,
+		idleTimeoutMillis: appConfig.poolIdleMs,
+		connectionTimeoutMillis: appConfig.connectTimeoutMs,
+	});
+	pool.on("error", () =>
+		appLogger.error("Idle PostgreSQL connection failed", "Database"),
+	);
+	const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
+	return { pool, prisma };
+}
 
 declare global {
-	// eslint-disable-next-line no-var
-	var __prisma: ReturnType<typeof createClient> | undefined;
+	var __database: ReturnType<typeof connect> | undefined;
 }
 
-// Prisma 7 requires driver adapters; use pg Pool + PrismaPg
-export const pool = new pg.Pool({
-	connectionString: appConfig.databaseUrl,
-	connectionTimeoutMillis: 2000,
-});
-
-const createClient = () => {
-	return new PrismaClient({ adapter: new PrismaPg(pool) });
-};
-
-const prismaClient = globalThis.__prisma ?? createClient();
-
-if (process.env.NODE_ENV !== "production") {
-	globalThis.__prisma = prismaClient;
-}
-
-export const prisma = prismaClient;
+// Reuse both handles together on development reloads.
+const database = globalThis.__database ?? connect();
+if (appConfig.nodeEnv !== "production") globalThis.__database = database;
+export const { pool, prisma } = database;

@@ -21,6 +21,25 @@ export const envSchema = z
 		NODE_ENV: z
 			.enum(["development", "test", "production"])
 			.default("development"),
+		MAX_BODY_BYTES: integer(65536, 1, 16777216),
+		DB_POOL_MAX: integer(5, 1, 100),
+		DB_POOL_IDLE_MS: integer(30000, 100, 600000),
+		DB_CONNECT_TIMEOUT_MS: integer(2000, 100, 60000),
+		EXTERNAL_TIMEOUT_MS: integer(10000, 100, 120000),
+		AUDIT_RETENTION_DAYS: integer(30, 1, 3650),
+		TRUSTED_PROXIES: z
+			.string()
+			.default("")
+			.transform((value) =>
+				value.trim() ? value.split(",").map((v) => v.trim()) : [],
+			)
+			.pipe(
+				z.array(
+					z
+						.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])
+						.refine((v) => !v.endsWith("/0")),
+				),
+			),
 		PORT: integer(3000, 1, 65535),
 		WORKERS: integer(0, 0, 256),
 		CORS_ORIGINS: z

@@ -2,6 +2,13 @@ import { env } from "./env";
 
 export const appConfig = {
 	port: env.PORT,
+	maxBodyBytes: env.MAX_BODY_BYTES,
+	poolMax: env.DB_POOL_MAX,
+	poolIdleMs: env.DB_POOL_IDLE_MS,
+	connectTimeoutMs: env.DB_CONNECT_TIMEOUT_MS,
+	externalTimeoutMs: env.EXTERNAL_TIMEOUT_MS,
+	auditRetentionDays: env.AUDIT_RETENTION_DAYS,
+	trustedProxies: env.TRUSTED_PROXIES,
 	workers: env.WORKERS,
 	corsOrigins: env.CORS_ORIGINS,
 	rateLimitWindowMs: env.RATE_LIMIT_WINDOW_MS,

@@ -46,3 +46,30 @@ test("production requires explicit browser origins", () => {
 		}).CORS_ORIGINS,
 	).toHaveLength(2);
 });
+
+test(".env.example documents every app and seed setting exactly once", async () => {
+	const template = await Bun.file(
+		new URL("../.env.example", import.meta.url),
+	).text();
+	const names = Array.from(
+		template.matchAll(/^(?:# *)?([A-Z][A-Z0-9_]*)=/gm),
+		(match) => match[1],
+	);
+	expect(names.sort()).toEqual(
+		[...Object.keys(envSchema.shape), "SEED_ADMIN_USER_ID"].sort(),
+	);
+});
+for (const [name, value] of Object.entries({
+	DB_POOL_MAX: "0",
+	DB_CONNECT_TIMEOUT_MS: "-1",
+	DB_POOL_IDLE_MS: "0",
+	AUDIT_RETENTION_DAYS: "0",
+	EXTERNAL_TIMEOUT_MS: "0",
+	MAX_BODY_BYTES: "0",
+	TRUSTED_PROXIES: "0.0.0.0/0",
+})) {
+	test(`reject unsafe ${name}`, () =>
+		expect(envSchema.safeParse({ ...base, [name]: value }).success).toBe(
+			false,
+		));
+}
