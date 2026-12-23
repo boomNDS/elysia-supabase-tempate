@@ -1,31 +1,24 @@
 import { env } from "./env";
 
-const num = (val: string | undefined, fallback: number) => {
-	const parsed = Number(val);
-	return Number.isFinite(parsed) ? parsed : fallback;
-};
-
-const list = (val: string | undefined, fallback: string[]) =>
-	val
-		?.split(",")
-		.map((o) => o.trim())
-		.filter(Boolean) || fallback;
-
 export const appConfig = {
-	port: num(env.PORT, 3000),
-	workers: num(env.WORKERS, 0),
-	corsOrigins: list(env.CORS_ORIGINS, ["*"]),
-	rateLimitWindowMs: num(env.RATE_LIMIT_WINDOW_MS, 60_000),
-	rateLimitMax: num(env.RATE_LIMIT_MAX, 100),
+	port: env.PORT,
+	workers: env.WORKERS,
+	corsOrigins: env.CORS_ORIGINS,
+	rateLimitWindowMs: env.RATE_LIMIT_WINDOW_MS,
+	rateLimitMax: env.RATE_LIMIT_MAX,
 	resendApiKey: env.RESEND_API_KEY,
 	emailFrom: env.EMAIL_FROM ?? "Buddy <no-reply@example.com>",
 	nodeEnv: env.NODE_ENV,
 	databaseUrl: env.DATABASE_URL,
-	adminRole: env.ADMIN_ROLE ?? "admin",
-	signupMinPasswordLength: num(env.SIGNUP_MIN_PASSWORD_LENGTH, 8),
-	signupPwnedChecks: env.SIGNUP_PWNED_CHECKS ?? false,
-	signupRateLimitWindowMs: num(env.SIGNUP_RATE_LIMIT_WINDOW_MS, 60_000),
-	signupRateLimitMax: num(env.SIGNUP_RATE_LIMIT_MAX, 5),
+	adminRole: env.ADMIN_ROLE,
+	signupMinPasswordLength: env.SIGNUP_MIN_PASSWORD_LENGTH,
+	signupPwnedChecks: env.SIGNUP_PWNED_CHECKS,
+	signupRateLimitWindowMs: env.SIGNUP_RATE_LIMIT_WINDOW_MS,
+	signupRateLimitMax: env.SIGNUP_RATE_LIMIT_MAX,
+	authRateLimitWindowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
+	loginRateLimitMax: env.LOGIN_RATE_LIMIT_MAX,
+	recoveryRateLimitMax: env.RECOVERY_RATE_LIMIT_MAX,
+	magicLinkRateLimitMax: env.MAGIC_LINK_RATE_LIMIT_MAX,
 	frontendUrl: env.FRONTEND_URL,
 	supabaseUrl: env.SUPABASE_URL,
 	supabasePublishableKey: env.SUPABASE_PUBLISHABLE_KEY,

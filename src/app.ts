@@ -18,10 +18,6 @@ import { securityHeaders } from "./utils/security";
 
 const { corsOrigins, rateLimitMax, rateLimitWindowMs } = appConfig;
 
-if (appConfig.nodeEnv === "production" && corsOrigins.includes("*")) {
-	throw new Error("CORS_ORIGINS must be set to explicit origins in production");
-}
-
 export const createApp = () => {
 	const requests = new WeakMap<Request, { id: string; start: number }>();
 	const app = new Elysia({ name: "elysia-supabase-template" })
