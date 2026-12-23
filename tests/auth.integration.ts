@@ -119,6 +119,8 @@ try {
 		const page2 = await call("/admin/users?limit=1&page=2", undefined, token);
 		assert.deepEqual(page1.pagination, { page: 1, limit: 1, hasNext: true });
 		assert.equal(page1.profiles.length, 1);
+		assert.ok(page1.profiles[0]);
+		assert.ok(page2.profiles[0]);
 		assert.notEqual(page1.profiles[0].id, page2.profiles[0].id);
 	} finally {
 		const { error } = await admin.from("profiles").delete().eq("id", other);

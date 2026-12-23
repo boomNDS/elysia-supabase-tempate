@@ -25,14 +25,16 @@ async function retryAfter(key: string, windowMs: number, max: number) {
 		query_timeout: 2000,
 	};
 	const { rows } = await pool.query<{ retry_after: number }>(query);
-	return rows[0].retry_after;
+	const result = rows[0];
+	if (!result) throw new Error("Missing rate-limit decision");
+	return result.retry_after;
 }
 
 export async function claimWindow(key: string, windowMs: number, max: number) {
 	return (await retryAfter(key, windowMs, max)) === 0;
 }
 
-const limits = new Map([
+const limits = new Map<string, [number, number]>([
 	[
 		"/auth/signup",
 		[appConfig.signupRateLimitWindowMs, appConfig.signupRateLimitMax],
