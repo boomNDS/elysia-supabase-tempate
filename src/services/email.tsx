@@ -10,7 +10,11 @@ const emailFrom = appConfig.emailFrom;
 
 const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
-export const sendWelcomeEmail = async (to: string, name?: string) => {
+export const sendWelcomeEmail = async (
+	to: string,
+	name?: string,
+	idempotencyKey?: string,
+) => {
 	if (!resend) {
 		throw new Error("RESEND_API_KEY is not configured");
 	}
@@ -24,7 +28,10 @@ export const sendWelcomeEmail = async (to: string, name?: string) => {
 			subject: `Welcome${name ? `, ${name}` : ""}!`,
 			html,
 		},
-		{ signal: AbortSignal.timeout(appConfig.externalTimeoutMs) },
+		{
+			idempotencyKey,
+			signal: AbortSignal.timeout(appConfig.externalTimeoutMs),
+		},
 	);
 
 	if (error) {

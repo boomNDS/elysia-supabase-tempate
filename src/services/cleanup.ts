@@ -29,6 +29,9 @@ export const runCleanup = async (): Promise<CleanupResult> => {
 	).count;
 
 	const auditEventsDeleted = await pruneAudit();
+	await prisma.mutationReceipt.deleteMany({
+		where: { expiresAt: { lte: now } },
+	});
 	return {
 		auditEventsDeleted,
 		startedAt,

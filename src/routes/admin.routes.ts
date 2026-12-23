@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia";
 import { identify } from "../lib/audit";
-import { bearer, contracts } from "../schemas/responses";
+import { bearer, contracts, mutationHeaders } from "../schemas/responses";
+import { idempotent } from "../services/idempotency";
 import { listProfiles, updateProfileRole } from "../services/profiles";
 import { ApiError } from "../utils/api-error";
 import { requireAdmin } from "../utils/auth";
@@ -47,16 +48,22 @@ export const adminRouter = new Elysia({ name: "adminRoutes" })
 				)
 				.patch(
 					"/admin/users/:id/role",
-					async ({ body, params, request, session }) => {
+					async ({ body, params, request, session, headers }) => {
 						identify(request, session.user.id, params.id, body.role);
-						try {
-							const profile = await updateProfileRole(params.id, body.role);
-							return ok({ profile });
-						} catch {
-							throw new ApiError(500, "failed to update role");
-						}
+						return ok(
+							await idempotent(
+								headers["idempotency-key"],
+								session.user.id,
+								"admin.set_role",
+								[params.id, body.role],
+								async () => ({
+									profile: await updateProfileRole(params.id, body.role),
+								}),
+							),
+						);
 					},
 					{
+						headers: mutationHeaders,
 						response: contracts.profile,
 						params: t.Object({ id: t.String({ format: "uuid" }) }),
 						body: t.Object({

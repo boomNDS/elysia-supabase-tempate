@@ -35,6 +35,25 @@ function protectedResponses<T extends TSchema>(data: T) {
 	};
 }
 
+export const mutationHeaders = t.Object(
+	{
+		"idempotency-key": t.Optional(
+			t.String({
+				minLength: 1,
+				maxLength: 128,
+				pattern: "^[A-Za-z0-9._:-]+$",
+				description:
+					"Use a unique key per operation. Exact retries replay for 24 hours.",
+			}),
+		),
+	},
+	{ additionalProperties: true },
+);
+const mutationResponses = <T extends TSchema>(data: T) => ({
+	...protectedResponses(data),
+	409: failure(409, "operation pending"),
+});
+
 export const bearer = [{ bearerAuth: [] }];
 const uuid = t.String({
 	format: "uuid",
@@ -73,7 +92,7 @@ export const contracts = {
 		503: failure(503, "database unavailable"),
 	},
 	sent: responses(sent),
-	email: protectedResponses(sent),
+	email: mutationResponses(sent),
 	reset: {
 		...responses(t.Object({ passwordRecommendations })),
 		401: failure(401, "unauthorized"),
@@ -98,7 +117,7 @@ export const contracts = {
 	refresh: protectedResponses(
 		t.Object({ accessToken: token, refreshToken: token }),
 	),
-	profile: protectedResponses(t.Object({ profile })),
+	profile: mutationResponses(t.Object({ profile })),
 	me: protectedResponses(
 		t.Object({ session: t.Object({ user, profile, accessToken: token }) }),
 	),

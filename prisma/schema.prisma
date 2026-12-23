@@ -36,3 +36,13 @@ model AuditEvent {
   @@index([createdAt])
   @@map("audit_event")
 }
+
+model MutationReceipt {
+  scope       String   @id
+  fingerprint String
+  result      Json?
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("mutation_receipt")
+}

@@ -1,8 +1,9 @@
 import { Elysia } from "elysia";
 import { identify } from "../lib/audit";
 import * as schemas from "../schemas/auth";
-import { bearer, contracts } from "../schemas/responses";
+import { bearer, contracts, mutationHeaders } from "../schemas/responses";
 import * as auth from "../services/auth-service";
+import { idempotent } from "../services/idempotency";
 import { requireSession } from "../utils/auth";
 import { ok } from "../utils/response";
 export const authRouter = new Elysia({ name: "authRoutes" })
@@ -96,9 +97,18 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 	.use(requireSession())
 	.patch(
 		"/auth/profile",
-		async ({ body, session }) =>
-			ok(await auth.editProfile(body, session.user.id)),
+		async ({ body, session, headers }) =>
+			ok(
+				await idempotent(
+					headers["idempotency-key"],
+					session.user.id,
+					"profile.update",
+					[body.name, body.avatarUrl],
+					() => auth.editProfile(body, session.user.id),
+				),
+			),
 		{
+			headers: mutationHeaders,
 			response: contracts.profile,
 			body: schemas.updateProfileSchema,
 			detail: {
