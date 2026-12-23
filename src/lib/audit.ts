@@ -30,19 +30,19 @@ export function audit(
 	identity: Identity,
 	requestId?: string,
 ) {
-	console.log(
-		JSON.stringify({
-			time: new Date().toISOString(),
-			event: "audit",
-			action,
-			requestId,
-			status,
-			outcome: status < 400 ? "success" : "failure",
-			actorId: identity.actorId,
-			targetId: identity.targetId,
-			role: identity.role,
-		}),
-	);
+	const record = {
+		time: new Date().toISOString(),
+		event: "audit",
+		action,
+		requestId,
+		status,
+		outcome: status < 400 ? "success" : "failure",
+		actorId: identity.actorId,
+		targetId: identity.targetId,
+		role: identity.role,
+	};
+	console.log(JSON.stringify(record));
+	return record;
 }
 
 export function auditRequest(
@@ -52,6 +52,7 @@ export function auditRequest(
 	status: number,
 ) {
 	const action = actions.get(route);
-	if (action) audit(action, status, identities.get(request) ?? {}, requestId);
+	const identity = identities.get(request) ?? {};
 	identities.delete(request);
+	if (action) return audit(action, status, identity, requestId);
 }

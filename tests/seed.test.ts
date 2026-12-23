@@ -33,7 +33,7 @@ test("seed requires an explicit verified user and updates only an active matchin
 				SUPABASE_URL: server.url.origin,
 				SUPABASE_SECRET_KEY: "test",
 				SUPABASE_PUBLISHABLE_KEY: "anon",
-				DATABASE_URL: "postgresql://localhost/unused",
+				DATABASE_URL: "postgresql://127.0.0.1:1/unused",
 				SEED_ADMIN_USER_ID: userId,
 				ADMIN_ROLE: "operator",
 			},

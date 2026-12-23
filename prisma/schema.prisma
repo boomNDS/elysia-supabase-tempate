@@ -27,3 +27,12 @@ model RateLimit {
   @@index([lastRequest])
   @@map("rate_limit")
 }
+
+model AuditEvent {
+  id        BigInt   @id @default(autoincrement())
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  event     Json
+
+  @@index([createdAt])
+  @@map("audit_event")
+}

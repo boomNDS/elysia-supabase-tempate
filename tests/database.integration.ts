@@ -6,6 +6,10 @@ assert.equal(db.pathname, "/template_test");
 Object.assign(process.env, {
 	DATABASE_URL: db.href,
 	NODE_ENV: "test",
+	DB_POOL_MAX: "2",
+	AUDIT_RETENTION_DAYS: "30",
+	MAX_BODY_BYTES: "1024",
+	TRUSTED_PROXIES: "127.0.0.1",
 	RATE_LIMIT_MAX: "11",
 	RATE_LIMIT_WINDOW_MS: "3600000",
 	SIGNUP_RATE_LIMIT_MAX: "1",
@@ -32,17 +36,35 @@ const clean = () =>
 try {
 	await clean();
 	const roles = await pool.query(
-		"SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('profiles','rate_limit') AND relrowsecurity",
+		"SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('profiles','rate_limit','audit_event') AND relrowsecurity",
 	);
-	assert.equal(roles.rowCount, 2);
+	assert.equal(roles.rowCount, 3);
 	const claims = await Promise.all(
 		Array.from({ length: 20 }, () => claimWindow(key, 3600000, 1)),
 	);
 	assert.equal(claims.filter(Boolean).length, 1);
+	assert.ok(pool.totalCount <= 2);
+	const { pruneAudit } = await import("../src/services/audit-store");
+	await pool.query(
+		"INSERT INTO audit_event(created_at,event) VALUES (now()-interval '31 days',$1),(now()-interval '29 days',$1)",
+		[JSON.stringify({ key })],
+	);
+	await pruneAudit();
+	assert.equal(
+		(await pool.query("SELECT FROM audit_event WHERE event->>'key'=$1", [key]))
+			.rowCount,
+		1,
+	);
+	await pool.query("DELETE FROM audit_event WHERE event->>'key'=$1", [key]);
 	const urls = apps.map((app) => {
 		app.listen({ hostname: "127.0.0.1", port: 0 });
 		return `http://127.0.0.1:${app.server?.port}`;
 	});
+	const oversized = await fetch(`${urls[0]}/auth/login`, {
+		method: "POST",
+		body: "x".repeat(2048),
+	});
+	assert.equal(oversized.status, 413);
 	const ready = await fetch(`${urls[0]}/ready`);
 	assert.equal(ready.status, 200);
 	assert.deepEqual(await ready.json(), {
@@ -73,6 +95,18 @@ try {
 		if (expected === 429) assert.ok(Number(res.headers.get("retry-after")) > 0);
 	}
 	assert.equal((await fetch(`${urls[0]}/health`)).status, 200);
+	const proxyIP = "192.0.2.47";
+	const forwarded = await fetch(`${urls[0]}/auth/me`, {
+		headers: { "X-Forwarded-For": proxyIP },
+	});
+	assert.equal(forwarded.status, 401);
+	await pool.query("DELETE FROM rate_limit WHERE key LIKE $1", [
+		`api:${proxyIP}:%`,
+	]);
+	const stored = await pool.query(
+		"SELECT FROM audit_event WHERE event->>'action' = 'auth.login' AND event->>'status'='400'",
+	);
+	assert.ok(stored.rowCount);
 	console.log(
 		"Readiness, RLS, concurrent claims and shared HTTP limits passed",
 	);

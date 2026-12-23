@@ -9,6 +9,7 @@ import { adminRouter } from "./routes/admin.routes";
 import { authRouter } from "./routes/auth.routes";
 import { emailRouter } from "./routes/email.routes";
 import { systemRouter } from "./routes/system.routes";
+import { retainAudit } from "./services/audit-store";
 import { runCleanup } from "./services/cleanup";
 import { pingSupabase } from "./services/keepalive";
 import { claimWindow, requestRetryAfter } from "./services/limits";
@@ -33,14 +34,14 @@ export const createApp = () => {
 			requests.set(request, { id, start: performance.now() });
 			set.headers["x-request-id"] = id;
 		})
-		.onAfterResponse(({ request, route, set, response }) => {
+		.onAfterResponse(async ({ request, route, set, response, server }) => {
 			const meta = requests.get(request);
 			if (!meta) return;
 			const status =
 				response instanceof Response
 					? response.status
 					: Number(set.status ?? 200);
-			auditRequest(request, meta.id, route ?? "", status);
+			const record = auditRequest(request, meta.id, route ?? "", status);
 			appLogger.request(
 				meta.id,
 				request.method,
@@ -48,6 +49,7 @@ export const createApp = () => {
 				status,
 				Math.round(performance.now() - meta.start),
 			);
+			if (server && record) await retainAudit(record);
 		})
 		.onError(({ code, set, error }) => {
 			if (error instanceof ApiError)

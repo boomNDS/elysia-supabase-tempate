@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { appConfig } from "../src/config";
 import { audit } from "../src/lib/audit";
+import { pool } from "../src/lib/prisma";
 import { supabaseAdmin } from "../src/lib/supabase";
+import { retainAudit } from "../src/services/audit-store";
 
 // Use the same Supabase project and profile store as the authorization guard.
 async function seed() {
@@ -27,18 +29,22 @@ async function seed() {
 		throw new Error(
 			"Cannot promote this profile. Verify the project, sign in once and check ban status.",
 		);
-	audit("admin.seed", 200, {
-		targetId: result.data.id,
-		role: appConfig.adminRole,
-	});
+	await retainAudit(
+		audit("admin.seed", 200, {
+			targetId: result.data.id,
+			role: appConfig.adminRole,
+		}),
+	);
 }
 
 if (import.meta.main) {
 	try {
 		await seed();
 	} catch (error) {
-		audit("admin.seed", 500, {});
+		await retainAudit(audit("admin.seed", 500, {}));
 		console.error(error instanceof Error ? error.message : "Admin seed failed");
 		process.exitCode = 1;
+	} finally {
+		await pool.end();
 	}
 }

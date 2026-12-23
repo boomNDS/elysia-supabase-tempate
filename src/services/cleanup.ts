@@ -1,9 +1,11 @@
 import { prisma } from "../lib/prisma";
+import { pruneAudit } from "./audit-store";
 
 export type CleanupResult = {
 	startedAt: Date;
 	finishedAt: Date;
 	rateLimitsDeleted: number;
+	auditEventsDeleted: number;
 };
 
 // Keep these as code constants (no env needed).
@@ -26,7 +28,9 @@ export const runCleanup = async (): Promise<CleanupResult> => {
 		})
 	).count;
 
+	const auditEventsDeleted = await pruneAudit();
 	return {
+		auditEventsDeleted,
 		startedAt,
 		finishedAt: new Date(),
 		rateLimitsDeleted,
