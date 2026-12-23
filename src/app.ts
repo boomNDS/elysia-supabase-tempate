@@ -87,14 +87,20 @@ export const createApp = () => {
 			openapi({
 				path: "/docs",
 				documentation: {
+					components: {
+						securitySchemes: {
+							bearerAuth: {
+								type: "http",
+								scheme: "bearer",
+								bearerFormat: "JWT",
+							},
+						},
+					},
 					info: {
-						title: "Buddy API",
+						title: "Elysia Supabase API",
 						description: "Starter Elysia service with OpenAPI documentation",
 						version: "1.0.0",
 					},
-				},
-				exclude: {
-					paths: ["/auth/*"],
 				},
 			}),
 		)

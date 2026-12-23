@@ -44,7 +44,38 @@ test("admin endpoints require a session", async () => {
 test("OpenAPI schema remains unwrapped", async () => {
 	const res = await app.handle(new Request("http://localhost/docs/json"));
 	expect(res.status).toBe(200);
-	expect(await res.json()).toHaveProperty("openapi");
+	const spec = await res.json();
+	expect(spec).toMatchObject({
+		components: { securitySchemes: { bearerAuth: { scheme: "bearer" } } },
+		paths: {
+			"/auth/login": {
+				post: {
+					responses: {
+						200: {
+							content: {
+								"application/json": {
+									schema: { required: ["status", "message", "data"] },
+								},
+							},
+						},
+					},
+				},
+			},
+			"/admin/users": {
+				get: {
+					security: [{ bearerAuth: [] }],
+					parameters: [
+						{ name: "page", schema: { default: 1 } },
+						{ name: "limit", schema: { maximum: 100, default: 25 } },
+					],
+				},
+			},
+			"/email/send": { post: { security: [{ bearerAuth: [] }] } },
+			"/ready": {
+				get: { responses: { 503: { description: expect.any(String) } } },
+			},
+		},
+	});
 });
 
 test("production docs require authorization", async () => {
@@ -119,6 +150,20 @@ test("unexpected errors never expose their original message", async () => {
 		throw new Error("private diagnostic");
 	});
 	const res = await failing.handle(new Request("http://localhost/failure"));
+	expect(res.status).toBe(500);
+	expect(await res.json()).toEqual({
+		status: 500,
+		message: "internal server error",
+	});
+});
+
+test("invalid response payloads are server errors", async () => {
+	const { contracts } = await import("../src/schemas/responses");
+	const { ok } = await import("../src/utils/response");
+	const invalid = createApp().get("/invalid", () => ok({ uptimeMs: -1 }), {
+		response: contracts.health,
+	});
+	const res = await invalid.handle(new Request("http://localhost/invalid"));
 	expect(res.status).toBe(500);
 	expect(await res.json()).toEqual({
 		status: 500,

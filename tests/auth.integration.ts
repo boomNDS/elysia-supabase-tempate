@@ -25,10 +25,16 @@ const admin = createClient(url, secret, {
 });
 const email = `integration-${crypto.randomUUID()}@example.com`;
 const password = `Aa9!${crypto.randomUUID()}`;
-async function call(path: string, body?: object, token?: string, status = 200) {
+async function call(
+	path: string,
+	body?: object,
+	token?: string,
+	status = 200,
+	method = body ? "POST" : "GET",
+) {
 	const response = await app.handle(
 		new Request(`http://localhost${path}`, {
-			method: body ? "POST" : "GET",
+			method,
 			headers: {
 				"content-type": "application/json",
 				...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -42,7 +48,7 @@ async function call(path: string, body?: object, token?: string, status = 200) {
 		data: {
 			accessToken: string;
 			refreshToken: string;
-			profile: { id: string; role: string };
+			profile: { id: string; role: string; name: string };
 			profiles: { id: string }[];
 			pagination: { page: number; limit: number; hasNext: boolean };
 		};
@@ -62,6 +68,14 @@ try {
 	const token = session.accessToken;
 	assert.ok(token);
 	await call("/auth/me", undefined, token);
+	const edited = await call(
+		"/auth/profile",
+		{ name: "Updated" },
+		token,
+		200,
+		"PATCH",
+	);
+	assert.equal(edited.profile.name, "Updated");
 	await call("/admin/users", undefined, token, 403);
 	await call("/email/send", { to: email }, token, 403);
 	const browser = createClient(url, anon, {
@@ -94,6 +108,14 @@ try {
 			updated_at: new Date().toISOString(),
 		});
 		assert.equal(error, null);
+		const promoted = await call(
+			`/admin/users/${other}/role`,
+			{ role: "admin" },
+			token,
+			200,
+			"PATCH",
+		);
+		assert.equal(promoted.profile.role, "admin");
 		const page1 = await call("/admin/users?limit=1", undefined, token);
 		const page2 = await call("/admin/users?limit=1&page=2", undefined, token);
 		assert.deepEqual(page1.pagination, { page: 1, limit: 1, hasNext: true });

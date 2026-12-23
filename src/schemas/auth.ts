@@ -2,27 +2,33 @@ import { t } from "elysia";
 import { appConfig } from "../config";
 
 export const loginSchema = t.Object({
-	email: t.String({ format: "email" }),
-	password: t.String({ minLength: 6 }),
+	email: t.String({ format: "email", example: "alex@example.com" }),
+	password: t.String({ writeOnly: true, minLength: 6 }),
 });
 
 export const signupSchema = t.Object({
-	email: t.String({ format: "email" }),
-	password: t.String({ minLength: appConfig.signupMinPasswordLength }),
-	name: t.String({ minLength: 1 }),
+	email: t.String({ format: "email", example: "alex@example.com" }),
+	password: t.String({
+		writeOnly: true,
+		minLength: appConfig.signupMinPasswordLength,
+	}),
+	name: t.String({ minLength: 1, example: "Alex" }),
 });
 
 export const magicLinkSchema = t.Object({
-	email: t.String({ format: "email" }),
+	email: t.String({ format: "email", example: "alex@example.com" }),
 });
 
 export const forgotPasswordSchema = t.Object({
-	email: t.String({ format: "email" }),
+	email: t.String({ format: "email", example: "alex@example.com" }),
 });
 
 export const resetPasswordSchema = t.Object({
 	accessToken: t.Optional(t.String({ minLength: 10 })),
-	password: t.String({ minLength: appConfig.signupMinPasswordLength }),
+	password: t.String({
+		writeOnly: true,
+		minLength: appConfig.signupMinPasswordLength,
+	}),
 });
 
 export const updateProfileSchema = t.Object({

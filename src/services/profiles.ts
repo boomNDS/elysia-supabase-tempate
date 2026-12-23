@@ -16,8 +16,8 @@ export type Profile = {
 	role: string;
 	banned: boolean;
 	avatarUrl: string | null;
-	createdAt: Date;
-	updatedAt: Date;
+	createdAt: string;
+	updatedAt: string;
 };
 
 const mapProfile = (row: ProfileRow): Profile => ({
@@ -26,8 +26,8 @@ const mapProfile = (row: ProfileRow): Profile => ({
 	role: row.role,
 	banned: row.banned,
 	avatarUrl: row.avatar_url,
-	createdAt: new Date(row.created_at),
-	updatedAt: new Date(row.updated_at),
+	createdAt: new Date(row.created_at).toISOString(),
+	updatedAt: new Date(row.updated_at).toISOString(),
 });
 
 export const upsertProfile = async (

@@ -195,7 +195,7 @@ await fetch(`${API_URL}/auth/logout`, {
 - Admin: `GET /admin/users?page=1&limit=25` returns `data.profiles`, `data.viewer` and `data.pagination` with `page`, `limit` and `hasNext`. Pages start at 1 and the maximum limit is 100. Results sort by creation time descending, then ID ascending. Use `PATCH /admin/users/:id/role` with a UUID to change a role.
 - Email: `/email/send` (admin only)
 - System: `/health` (liveness), `/ready` (database readiness)
-- Docs: `/docs`
+- Docs: `/docs` and `/docs/json` include authentication endpoints, bearer requirements, response schemas and example values.
 
 ## Operating the API
 
@@ -219,6 +219,8 @@ For auth tests, start a disposable local Supabase project with email confirmatio
 - Seed uses Supabase Admin API, so `SUPABASE_SECRET_KEY` must be set.
 
 ## Contributing
+
+Define input schemas in `src/schemas/` and response contracts in `src/schemas/responses.ts`. Let Elysia infer handler parameters from the schemas and scoped guards. Keep auth workflows in `src/services/auth-service.ts`. Return successes with `ok` from the shared transformer. Throw `ApiError` only with a public message. The global handler returns 400 for invalid input and 500 for invalid output.
 
 - Open to contributions and suggestions. Feel free to open issues or PRs.
 
