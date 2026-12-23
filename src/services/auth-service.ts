@@ -104,7 +104,10 @@ export async function resetPassword(
 	} finally {
 		await client.auth.signOut({ scope: "local" });
 	}
-	return { passwordRecommendations: await recommendations(body.password) };
+	return {
+		userId: data.session.user.id,
+		passwordRecommendations: await recommendations(body.password),
+	};
 }
 
 export async function login(body: typeof schemas.loginSchema.static) {
@@ -207,6 +210,7 @@ export async function refresh(body: typeof schemas.refreshSchema.static) {
 	const profile = await getProfileById(data.session.user.id);
 	if (profile?.banned) throw new ApiError(403, "user is banned");
 	return {
+		userId: data.session.user.id,
 		accessToken: data.session.access_token,
 		refreshToken: data.session.refresh_token,
 	};

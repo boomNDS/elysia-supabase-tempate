@@ -1,4 +1,5 @@
 import { Elysia } from "elysia";
+import { identify } from "../lib/audit";
 import * as schemas from "../schemas/auth";
 import { bearer, contracts } from "../schemas/responses";
 import * as auth from "../services/auth-service";
@@ -19,7 +20,11 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 	)
 	.post(
 		"/auth/reset-password",
-		async ({ body }) => ok(await auth.resetPassword(body)),
+		async ({ body, request }) => {
+			const { userId, ...result } = await auth.resetPassword(body);
+			identify(request, userId);
+			return ok(result);
+		},
 		{
 			response: contracts.reset,
 			body: schemas.resetPasswordSchema,
@@ -30,22 +35,39 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 			},
 		},
 	)
-	.post("/auth/login", async ({ body }) => ok(await auth.login(body)), {
-		response: contracts.login,
-		body: schemas.loginSchema,
-		detail: {
-			summary: "Sign in with email/password and return Supabase session tokens",
-			tags: ["auth"],
+	.post(
+		"/auth/login",
+		async ({ body, request }) => {
+			const result = await auth.login(body);
+			identify(request, result.user.id);
+			return ok(result);
 		},
-	})
-	.post("/auth/signup", async ({ body }) => ok(await auth.signup(body)), {
-		response: contracts.signup,
-		body: schemas.signupSchema,
-		detail: {
-			summary: "Sign up with email/password and create a profile",
-			tags: ["auth"],
+		{
+			response: contracts.login,
+			body: schemas.loginSchema,
+			detail: {
+				summary:
+					"Sign in with email/password and return Supabase session tokens",
+				tags: ["auth"],
+			},
 		},
-	})
+	)
+	.post(
+		"/auth/signup",
+		async ({ body, request }) => {
+			const result = await auth.signup(body);
+			identify(request, result.user.id);
+			return ok(result);
+		},
+		{
+			response: contracts.signup,
+			body: schemas.signupSchema,
+			detail: {
+				summary: "Sign up with email/password and create a profile",
+				tags: ["auth"],
+			},
+		},
+	)
 	.post(
 		"/auth/magic-link",
 		async ({ body }) => ok(await auth.magicLink(body)),
@@ -58,11 +80,19 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 			},
 		},
 	)
-	.post("/auth/refresh", async ({ body }) => ok(await auth.refresh(body)), {
-		response: contracts.refresh,
-		body: schemas.refreshSchema,
-		detail: { summary: "Rotate a refresh token", tags: ["auth"] },
-	})
+	.post(
+		"/auth/refresh",
+		async ({ body, request }) => {
+			const { userId, ...result } = await auth.refresh(body);
+			identify(request, userId);
+			return ok(result);
+		},
+		{
+			response: contracts.refresh,
+			body: schemas.refreshSchema,
+			detail: { summary: "Rotate a refresh token", tags: ["auth"] },
+		},
+	)
 	.use(requireSession())
 	.patch(
 		"/auth/profile",

@@ -3,6 +3,7 @@ import { cron } from "@elysiajs/cron";
 import { openapi } from "@elysiajs/openapi";
 import { Elysia } from "elysia";
 import { appConfig } from "./config";
+import { auditRequest } from "./lib/audit";
 import { appLogger } from "./lib/logger";
 import { adminRouter } from "./routes/admin.routes";
 import { authRouter } from "./routes/auth.routes";
@@ -28,16 +29,19 @@ export const createApp = () => {
 		})
 		.onAfterResponse(({ request, route, set, response }) => {
 			const meta = requests.get(request);
-			if (meta)
-				appLogger.request(
-					meta.id,
-					request.method,
-					route ?? "unmatched",
-					response instanceof Response
-						? response.status
-						: Number(set.status ?? 200),
-					Math.round(performance.now() - meta.start),
-				);
+			if (!meta) return;
+			const status =
+				response instanceof Response
+					? response.status
+					: Number(set.status ?? 200);
+			auditRequest(request, meta.id, route ?? "", status);
+			appLogger.request(
+				meta.id,
+				request.method,
+				route ?? "unmatched",
+				status,
+				Math.round(performance.now() - meta.start),
+			);
 		})
 		.onError(({ code, set, error }) => {
 			if (error instanceof ApiError)

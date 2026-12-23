@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia";
+import { identify } from "../lib/audit";
 import { bearer, contracts } from "../schemas/responses";
 import { listProfiles, updateProfileRole } from "../services/profiles";
 import { ApiError } from "../utils/api-error";
@@ -46,7 +47,8 @@ export const adminRouter = new Elysia({ name: "adminRoutes" })
 				)
 				.patch(
 					"/admin/users/:id/role",
-					async ({ body, params }) => {
+					async ({ body, params, request, session }) => {
+						identify(request, session.user.id, params.id, body.role);
 						try {
 							const profile = await updateProfileRole(params.id, body.role);
 							return ok({ profile });
@@ -58,7 +60,11 @@ export const adminRouter = new Elysia({ name: "adminRoutes" })
 						response: contracts.profile,
 						params: t.Object({ id: t.String({ format: "uuid" }) }),
 						body: t.Object({
-							role: t.String({ minLength: 1 }),
+							role: t.String({
+								minLength: 1,
+								maxLength: 64,
+								pattern: "^[A-Za-z0-9_-]+$",
+							}),
 						}),
 						detail: {
 							security: bearer,

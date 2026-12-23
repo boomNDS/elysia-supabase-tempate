@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { appConfig } from "../src/config";
+import { audit } from "../src/lib/audit";
 import { supabaseAdmin } from "../src/lib/supabase";
 
 // Use the same Supabase project and profile store as the authorization guard.
@@ -26,13 +27,17 @@ async function seed() {
 		throw new Error(
 			"Cannot promote this profile. Verify the project, sign in once and check ban status.",
 		);
-	console.log("Admin role assigned to verified profile", result.data.id);
+	audit("admin.seed", 200, {
+		targetId: result.data.id,
+		role: appConfig.adminRole,
+	});
 }
 
 if (import.meta.main) {
 	try {
 		await seed();
 	} catch (error) {
+		audit("admin.seed", 500, {});
 		console.error(error instanceof Error ? error.message : "Admin seed failed");
 		process.exitCode = 1;
 	}

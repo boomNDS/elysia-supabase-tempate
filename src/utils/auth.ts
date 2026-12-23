@@ -1,5 +1,6 @@
 import { Elysia } from "elysia";
 import { appConfig } from "../config";
+import { identify } from "../lib/audit";
 import { supabaseAdmin } from "../lib/supabase";
 import { ensureProfile } from "../services/auth-service";
 import { getProfileById } from "../services/profiles";
@@ -16,6 +17,7 @@ export async function authenticate(request: Request, adminOnly = false) {
 		error,
 	} = await supabaseAdmin.auth.getUser(accessToken);
 	if (error || !user) throw new ApiError(401, "unauthorized");
+	identify(request, user.id);
 	const profile =
 		(await getProfileById(user.id)) ??
 		(await ensureProfile(
