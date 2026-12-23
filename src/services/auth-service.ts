@@ -88,32 +88,23 @@ export async function forgotPassword(
 
 export async function resetPassword(
 	body: typeof schemas.resetPasswordSchema.static,
-	bearer?: string,
 ) {
-	const accessToken = body.accessToken ?? bearer;
-	if (!accessToken) {
-		throw new ApiError(401, "missing access token");
-	}
-
-	const passwordRecommendations = await recommendations(body.password);
-
-	const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
-	if (error || !data.user) {
-		throw new ApiError(401, "unauthorized");
-	}
-
-	const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
-		data.user.id,
-		{
+	const client = createPublicClient();
+	const { data, error } = await client.auth.verifyOtp({
+		type: "recovery",
+		token_hash: body.tokenHash,
+	});
+	if (error || !data.session)
+		throw new ApiError(401, "invalid or expired recovery token");
+	try {
+		const { error: updateError } = await client.auth.updateUser({
 			password: body.password,
-		},
-	);
-
-	if (updateError) {
-		throw new ApiError(400, "failed to reset password");
+		});
+		if (updateError) throw new ApiError(400, "failed to reset password");
+	} finally {
+		await client.auth.signOut({ scope: "local" });
 	}
-
-	return { passwordRecommendations };
+	return { passwordRecommendations: await recommendations(body.password) };
 }
 
 export async function login(body: typeof schemas.loginSchema.static) {

@@ -24,7 +24,7 @@ export const forgotPasswordSchema = t.Object({
 });
 
 export const resetPasswordSchema = t.Object({
-	accessToken: t.Optional(t.String({ minLength: 10 })),
+	tokenHash: t.String({ minLength: 10, maxLength: 512, writeOnly: true }),
 	password: t.String({
 		writeOnly: true,
 		minLength: appConfig.signupMinPasswordLength,

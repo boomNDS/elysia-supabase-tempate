@@ -2,7 +2,7 @@ import { Elysia } from "elysia";
 import * as schemas from "../schemas/auth";
 import { bearer, contracts } from "../schemas/responses";
 import * as auth from "../services/auth-service";
-import { getAccessToken, requireSession } from "../utils/auth";
+import { requireSession } from "../utils/auth";
 import { ok } from "../utils/response";
 export const authRouter = new Elysia({ name: "authRoutes" })
 	.post(
@@ -19,14 +19,12 @@ export const authRouter = new Elysia({ name: "authRoutes" })
 	)
 	.post(
 		"/auth/reset-password",
-		async ({ body, request }) =>
-			ok(await auth.resetPassword(body, getAccessToken(request))),
+		async ({ body }) => ok(await auth.resetPassword(body)),
 		{
 			response: contracts.reset,
 			body: schemas.resetPasswordSchema,
 			detail: {
-				security: [{}, ...bearer],
-				description: "Supply accessToken in the body or use a bearer token.",
+				description: "Supply the single-use tokenHash from the recovery email.",
 				summary: "Reset password with a valid reset token",
 				tags: ["auth"],
 			},

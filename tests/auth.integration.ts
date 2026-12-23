@@ -140,16 +140,19 @@ try {
 		email,
 	});
 	assert.equal(recovery.error, null);
-	const verified = await browser.auth.verifyOtp({
-		token_hash: recovery.data.properties.hashed_token,
-		type: "recovery",
-	});
-	assert.ok(verified.data.session);
 	const changed = `${password}New`;
-	await call("/auth/reset-password", {
-		accessToken: verified.data.session.access_token,
+	const reset = {
+		tokenHash: recovery.data.properties.hashed_token,
 		password: changed,
-	});
+	};
+	await call(
+		"/auth/reset-password",
+		{ accessToken: token, password: changed },
+		token,
+		400,
+	);
+	await call("/auth/reset-password", reset);
+	await call("/auth/reset-password", reset, undefined, 401);
 	await call("/auth/login", { email, password }, undefined, 401);
 	await call("/auth/login", { email, password: changed });
 	console.log("Auth, profiles, RLS and role enforcement passed");

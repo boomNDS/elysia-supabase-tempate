@@ -158,17 +158,15 @@ await fetch(`${API_URL}/auth/forgot-password`, {
 });
 ```
 
+Configure the Supabase **Reset Password** email template to link to your frontend with `{{ .RedirectTo }}#token_hash={{ .TokenHash }}`. Set `SUPABASE_PASSWORD_RESET_REDIRECT_URL` to the allowed frontend reset page. Read and clear the fragment before loading analytics. Submit only when the user chooses a new password. Ordinary access tokens cannot be used on this endpoint. A consumed or expired link requires a fresh email.
+
 ```ts
-const { data } = await supabase.auth.exchangeCodeForSession(
-	window.location.href,
-);
+const tokenHash = new URLSearchParams(location.hash.slice(1)).get("token_hash");
+history.replaceState(null, "", location.pathname);
 await fetch(`${API_URL}/auth/reset-password`, {
 	method: "POST",
-	headers: {
-		"Content-Type": "application/json",
-		Authorization: `Bearer ${data.session.access_token}`,
-	},
-	body: JSON.stringify({ accessToken: data.session.access_token, password }),
+	headers: { "Content-Type": "application/json" },
+	body: JSON.stringify({ tokenHash, password }),
 });
 ```
 
