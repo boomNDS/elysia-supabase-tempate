@@ -52,7 +52,9 @@ export const withStatus = (
 	return fail(status, message, error);
 };
 
-const isResponseShape = (value: unknown): value is ErrorResponse | SuccessResponse<unknown> => {
+const isResponseShape = (
+	value: unknown,
+): value is ErrorResponse | SuccessResponse<unknown> => {
 	if (!value || typeof value !== "object") return false;
 	const candidate = value as Record<string, unknown>;
 	return (
@@ -63,7 +65,7 @@ const isResponseShape = (value: unknown): value is ErrorResponse | SuccessRespon
 };
 
 export const responseTransformer = () =>
-	new Elysia().onAfterHandle(({ response, set }) => {
+	new Elysia().onAfterHandle({ as: "global" }, ({ response, set }) => {
 		if (response instanceof Response) return response;
 		if (isResponseShape(response)) return response;
 

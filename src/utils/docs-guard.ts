@@ -3,10 +3,10 @@ import { Elysia } from "elysia";
 import { appConfig } from "../config";
 import { appLogger } from "../lib/logger";
 import { supabaseAdmin } from "../lib/supabase";
-import { getAccessToken } from "./auth";
-import { jsonError } from "./response";
 import { ensureProfile } from "../services/auth-service";
 import { getProfileById } from "../services/profiles";
+import { getAccessToken } from "./auth";
+import { jsonError } from "./response";
 
 export const docsGuard = () => {
 	if (appConfig.nodeEnv !== "production") return new Elysia();
@@ -14,14 +14,15 @@ export const docsGuard = () => {
 	const adminRole = appConfig.adminRole;
 	const allowlist = appConfig.adminEmails;
 
-	return new Elysia().derive(async ({ request }) => {
-		if (!request.url.includes("/docs")) return {};
+	return new Elysia().onRequest(async ({ request }) => {
+		const path = new URL(request.url).pathname;
+		if (path !== "/docs" && !path.startsWith("/docs/")) return;
 
 		const accessToken = getAccessToken(request);
-		if (!accessToken) throw jsonError(401, "unauthorized");
+		if (!accessToken) return jsonError(401, "unauthorized");
 
 		const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
-		if (error || !data.user) throw jsonError(401, "unauthorized");
+		if (error || !data.user) return jsonError(401, "unauthorized");
 
 		let profile;
 		try {
@@ -33,7 +34,7 @@ export const docsGuard = () => {
 				);
 			}
 		} catch (err) {
-			throw jsonError(
+			return jsonError(
 				500,
 				"failed to load profile",
 				err instanceof Error ? err.message : String(err),
@@ -51,9 +52,7 @@ export const docsGuard = () => {
 				`Docs access denied for ${data.user.email ?? "unknown"}`,
 				"DocsGuard",
 			);
-			throw jsonError(403, "forbidden");
+			return jsonError(403, "forbidden");
 		}
-
-		return { session: { user: data.user, profile, accessToken } };
 	});
 };

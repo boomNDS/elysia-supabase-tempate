@@ -1,0 +1,80 @@
+import { expect, test } from "bun:test";
+
+Object.assign(process.env, {
+	NODE_ENV: "test",
+	RESEND_API_KEY: "",
+	RATE_LIMIT_MAX: "100",
+	CORS_ORIGINS: "https://example.invalid",
+	DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+	SUPABASE_URL: "https://example.invalid",
+	SUPABASE_PUBLISHABLE_KEY: "test-public",
+	SUPABASE_SECRET_KEY: "test-secret",
+});
+
+const { createApp } = await import("../src/app");
+const app = createApp();
+
+test("health returns the shared success envelope", async () => {
+	const res = await app.handle(new Request("http://localhost/health"));
+	expect(res.status).toBe(200);
+	expect(await res.json()).toEqual({
+		status: 200,
+		message: "ok",
+		data: { uptimeMs: expect.any(Number) },
+	});
+});
+
+for (const authorization of ["", "Basic invalid"]) {
+	test(`/auth/me rejects ${authorization || "missing credentials"}`, async () => {
+		const res = await app.handle(
+			new Request("http://localhost/auth/me", {
+				headers: authorization ? { authorization } : {},
+			}),
+		);
+		expect(res.status).toBe(401);
+		expect(await res.json()).toEqual({ status: 401, message: "unauthorized" });
+	});
+}
+
+test("admin endpoints require a session", async () => {
+	const res = await app.handle(new Request("http://localhost/admin/users"));
+	expect(res.status).toBe(401);
+});
+
+test("OpenAPI schema remains unwrapped", async () => {
+	const res = await app.handle(new Request("http://localhost/docs/json"));
+	expect(res.status).toBe(200);
+	expect(await res.json()).toHaveProperty("openapi");
+});
+
+test("production docs require authorization", async () => {
+	const { appConfig } = await import("../src/config");
+	const previous = appConfig.nodeEnv;
+	try {
+		appConfig.nodeEnv = "production";
+		const production = createApp();
+		for (const path of ["/docs", "/docs/json"]) {
+			const res = await production.handle(
+				new Request("http://localhost" + path),
+			);
+			expect(res.status).toBe(401);
+		}
+	} finally {
+		appConfig.nodeEnv = previous;
+	}
+});
+
+test("invalid email payload returns a validation error", async () => {
+	const res = await app.handle(
+		new Request("http://localhost/email/send", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ to: "invalid" }),
+		}),
+	);
+	expect(res.status).toBe(400);
+	expect(await res.json()).toMatchObject({
+		status: 400,
+		message: "validation failed",
+	});
+});

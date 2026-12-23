@@ -13,15 +13,10 @@ import { systemRouter } from "./routes/system.routes";
 import { runCleanup } from "./services/cleanup";
 import { pingSupabase } from "./services/keepalive";
 import { docsGuard } from "./utils/docs-guard";
-import { responseTransformer } from "./utils/response";
+import { responseTransformer, withStatus } from "./utils/response";
 import { securityHeaders } from "./utils/security";
 
-const {
-	corsOrigins,
-	rateLimitMax,
-	rateLimitWindowMs,
-	logLevel,
-} = appConfig;
+const { corsOrigins, rateLimitMax, rateLimitWindowMs, logLevel } = appConfig;
 
 if (appConfig.nodeEnv === "production" && corsOrigins.includes("*")) {
 	throw new Error("CORS_ORIGINS must be set to explicit origins in production");
@@ -29,6 +24,11 @@ if (appConfig.nodeEnv === "production" && corsOrigins.includes("*")) {
 
 export const createApp = () => {
 	const app = new Elysia({ name: "elysia-supabase-template" })
+		.onError(({ code, set }) => {
+			if (code === "VALIDATION")
+				return withStatus(set, 400, "validation failed");
+		})
+		.use(docsGuard())
 		.use(
 			openapi({
 				path: "/docs",
@@ -65,12 +65,11 @@ export const createApp = () => {
 				countFailedRequest: false,
 			}),
 		)
-		.use(docsGuard())
 		.use(securityHeaders())
 		.use(responseTransformer())
 		.onError(({ error, set }) => {
-			const currentStatus =
-				typeof set.status === "number" ? set.status : 500;
+			if (error instanceof Response) return error;
+			const currentStatus = typeof set.status === "number" ? set.status : 500;
 			const normalizedStatus = currentStatus < 400 ? 500 : currentStatus;
 			set.status = normalizedStatus;
 
