@@ -21,7 +21,7 @@ Starter Elysia/Bun backend with Supabase Auth, Prisma (Postgres), React Email/Re
 - **Auth**: Supabase Auth (email/password + magic link) with access/refresh tokens and admin guard via profiles.
 - **Data**: Prisma/Postgres `profiles` table aligned to Supabase `auth.users`. Seed creates an admin profile.
 - **Email**: React Email templates with Resend sender.
-- **Logging**: `elysia-logger`; environment-driven levels.
+- **Logging**: JSON request logs with generated request IDs and environment-driven levels.
 - **Routing**: API served under `/`; routes split by domain in `src/routes`.
 - **Prisma 7 config**: datasource URL lives in `prisma.config.ts` (not `schema.prisma`). Migrations require `DATABASE_URL`; runtime uses the Prisma Postgres adapter (`@prisma/adapter-pg`) with `pg` pool.
 
@@ -42,7 +42,7 @@ flowchart LR
 - Supabase Auth (email/password + magic link) with access/refresh tokens and profile sync.
 - Prisma/Postgres schema (profiles + rate limits) with seed admin profile.
 - React Email + Resend send endpoint.
-- Docker Compose for Postgres; clustering via Node `cluster`; structured logging via elysia-logger.
+- Docker Compose for Postgres; clustering via Node `cluster`; structured JSON logging.
 - OpenAPI docs at `/docs`.
 
 ## Setup
@@ -62,76 +62,11 @@ flowchart LR
 
 1. Create a new Supabase project and copy the project URL and API keys.
    - Use the new keys: `SUPABASE_PUBLISHABLE_KEY` (client) and `SUPABASE_SECRET_KEY` (server).
-2. In Supabase SQL Editor, create the `public.profiles` table if you did not run Prisma migrations against the Supabase database.
-3. Enable RLS and apply the minimal policies below:
-
-```sql
--- Enable RLS
-alter table public.profiles enable row level security;
-
--- A user can read their own profile
-create policy "profiles_read_own"
-on public.profiles
-for select
-using (auth.uid() = id);
-
--- A user can create their own profile
-create policy "profiles_insert_own"
-on public.profiles
-for insert
-with check (auth.uid() = id);
-
--- A user can update their own profile
-create policy "profiles_update_own"
-on public.profiles
-for update
-using (auth.uid() = id)
-with check (auth.uid() = id);
-
--- Admins can read all profiles (based on profiles.role)
-create policy "profiles_admin_read_all"
-on public.profiles
-for select
-using (
-  exists (
-    select 1
-    from public.profiles p
-    where p.id = auth.uid()
-      and p.role = 'admin'
-  )
-);
-
--- Admins can update all profiles (optional)
-create policy "profiles_admin_update_all"
-on public.profiles
-for update
-using (
-  exists (
-    select 1
-    from public.profiles p
-    where p.id = auth.uid()
-      and p.role = 'admin'
-  )
-);
-
--- Admins can update roles (optional; when using client-side admin tooling)
-create policy "profiles_admin_update_role"
-on public.profiles
-for update
-using (
-  exists (
-    select 1
-    from public.profiles p
-    where p.id = auth.uid()
-      and p.role = 'admin'
-  )
-);
-```
-
+2. Run `bunx prisma migrate deploy` against the Supabase database. If Compose uses a separate PostgreSQL database, migrate it too. The API uses Supabase for profiles and `DATABASE_URL` for readiness, rate limits and cleanup.
+3. The migration enables RLS on `profiles` and `rate_limit` and removes direct access for `anon` and `authenticated`. Use the backend for profile updates. Never grant clients write access to `role` or `banned`. The backend uses the service key for profiles and a table owner or privileged database connection for rate limits. Review any existing custom grants and policies before deploying.
 4. Set `.env` values: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and optional redirect URLs.
    - Use `SUPABASE_PUBLISHABLE_KEY` on the frontend.
    - Keep `SUPABASE_SECRET_KEY` server-only.
-   - Ensure the `profiles.updated_at` column has a default (e.g. `now()`) or your profile upserts will fail.
 5. Configure Supabase Auth Redirect URLs to include:
    - Magic link: `${FRONTEND_URL}/auth`
    - Password reset: `${FRONTEND_URL}/auth/forget`
@@ -191,7 +126,7 @@ const res = await fetch(`${API_URL}/auth/login`, {
 	headers: { "Content-Type": "application/json" },
 	body: JSON.stringify({ email, password }),
 });
-const { accessToken, refreshToken } = await res.json();
+const { accessToken, refreshToken } = (await res.json()).data;
 ```
 
 ### 3) Magic link request + exchange
@@ -256,11 +191,26 @@ await fetch(`${API_URL}/auth/logout`, {
 
 ## Key Endpoints (prefix `/`)
 
-- Auth: `/auth/signup`, `/auth/login`, `/auth/magic-link`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/logout`, `/auth/me`, `/auth/profile`
+- Auth: `/auth/signup`, `/auth/refresh`, `/auth/login`, `/auth/magic-link`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/logout`, `/auth/me`, `/auth/profile`
 - Admin: `/admin/users`, `/admin/users/:id/role` (admin-only)
-- Email: `/email/send`
-- System: `/health`
+- Email: `/email/send` (admin only)
+- System: `/health` (liveness), `/ready` (database readiness)
 - Docs: `/docs`
+
+## Operating the API
+
+- Send `POST /auth/refresh` with `{"refreshToken":"..."}` and replace both tokens with the values in `data`. Logout revokes refresh for that session. Existing access tokens can remain valid until expiry.
+- Use `/health` to check the process and `/ready` to probe PostgreSQL. A failed database probe returns 503. The probe does not check Supabase Auth or email delivery.
+- Responses carry a server-generated `x-request-id`. JSON request logs use route templates and omit bodies, authorization headers and query strings.
+- Migrate before starting workers. PostgreSQL coordinates fixed windows across workers and replicas. Failed requests count, including invalid signups. A database outage returns 503 on limited routes. Client identity is the socket peer. Behind a proxy, clients sharing that peer share a quota. Apply per-client limits at the trusted edge.
+- Cleanup runs at midnight UTC and keepalive every ten minutes. Each job claims its time slot once. A failed claim holder is not retried until the next slot. Cleanup removes counters older than 30 days, including IP-based keys.
+- The profile creation time index supports admin listing. The rate limit timestamp index supports cleanup. Primary keys cover profile lookup and counter updates.
+
+### Integration tests
+
+Run `bun test` for offline tests. CI also migrates a disposable PostgreSQL database named `template_test`. To repeat locally, set `TEST_DATABASE_URL` to a loopback URL using `127.0.0.1` and that database name, run `DATABASE_URL="$TEST_DATABASE_URL" bunx prisma migrate deploy`, then `bun tests/database.integration.ts`. The test resets loopback counters.
+
+For auth tests, start a disposable local Supabase project with email confirmation disabled. Export `API_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY` and `DB_URL` from its `supabase status -o env` output. Run `DATABASE_URL="$DB_URL" bunx prisma migrate deploy` followed by `bun tests/auth.integration.ts`. The suite creates and removes a test user and uses a generated recovery link without sending email.
 
 ## Notes
 
